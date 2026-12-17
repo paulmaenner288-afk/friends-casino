@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14052b">
+  <meta name="description" content="Friends Casino – Slots, Blackjack, Poker, Roulette und mehr mit deinen Freunden. Nur zum Spaß, kein echtes Geld.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://friends-casino.paulmaenner288.workers.dev; base-uri 'none'; form-action 'none'">
+  <title>Friends Casino</title>
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="stylesheet" href="css/casino.css">
+</head>
+<body>
+  <div class="bg" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <header class="topbar">
+    <a class="brand" href="#/" aria-label="Friends Casino – Lobby">
+      <svg class="brand__chip" viewBox="0 0 64 64" aria-hidden="true"><use href="#chip"/></svg>
+      <span class="brand__text"><b>FRIENDS</b><i>CASINO</i></span>
+    </a>
+    <nav class="topnav" aria-label="Hauptmenü">
+      <a href="#/" data-nav="lobby">🎲 Lobby</a>
+      <a href="#/rangliste" data-nav="rangliste">🏆 Rangliste</a>
+      <a href="#/profil" data-nav="profil">👤 Profil</a>
+      <a href="#/regeln" data-nav="regeln">📜 Regeln</a>
+    </nav>
+    <div class="topbar__right">
+      <button class="balance" id="balance" type="button" aria-label="Kontostand – zum Profil">
+        <svg class="balance__chip" viewBox="0 0 64 64" aria-hidden="true"><use href="#chip"/></svg>
+        <span id="balance-num" class="balance__num">0</span>
+      </button>
+      <span class="avatar avatar--sm topbar__me" id="me-avatar" aria-hidden="true"></span>
+      <button class="icon-btn" id="mute" type="button" aria-label="Ton ausschalten">🔊</button>
+    </div>
+  </header>
+
+  <main id="view" class="view"></main>
+
+  <footer class="footer">
+    <p><b>Nur zum Spaß – kein echtes Geld.</b> Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Käufe, keine Auszahlungen.</p>
+    <p class="footer__links"><a href="#/regeln">Regeln &amp; Fairness</a> · Friends Casino</p>
+  </footer>
+
+  <nav class="tabbar" aria-label="Navigation">
+    <a href="#/" data-nav="lobby"><span>🎲</span>Lobby</a>
+    <a href="#/rangliste" data-nav="rangliste"><span>🏆</span>Rangliste</a>
+    <a href="#/profil" data-nav="profil"><span>👤</span>Profil</a>
+    <a href="#/regeln" data-nav="regeln"><span>📜</span>Regeln</a>
+  </nav>
+
+  <noscript><p class="noscript">Friends Casino braucht JavaScript.</p></noscript>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

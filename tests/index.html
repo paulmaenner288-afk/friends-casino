@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Friends Casino – Tests</title>
+  <style>
+    body { font: 15px/1.5 system-ui, sans-serif; background: #14052b; color: #f8efff; padding: 20px; }
+    li { list-style: none; } .ok { color: #39ff88; } .fail { color: #ff3864; font-weight: 700; }
+    #sum { font-size: 20px; font-weight: 800; }
+  </style>
+</head>
+<body>
+  <h1>Logik-Tests</h1>
+  <p id="sum">Läuft …</p>
+  <ul id="out"></ul>
+  <script type="module">
+    import { runTests } from './logic.js';
+    const out = document.getElementById('out');
+    const r = runTests((ok, name, detail) => {
+      const li = document.createElement('li');
+      li.className = ok ? 'ok' : 'fail';
+      li.textContent = `${ok ? '✓' : '✗'} ${name}${detail !== '' ? ' — ' + detail : ''}`;
+      out.append(li);
+    });
+    document.getElementById('sum').textContent = `${r.pass} bestanden, ${r.fail} fehlgeschlagen`;
+    document.title = r.fail ? 'FEHLER' : 'OK';
+  </script>
+</body>
+</html>
