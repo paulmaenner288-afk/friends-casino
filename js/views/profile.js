@@ -65,6 +65,7 @@ export function mount(root) {
         el('div.panel__head', el('h2', '📱 Auf anderem Gerät spielen')),
         el('p', 'Mit diesem persönlichen Link spielst du mit deinem Stand auf Handy oder Laptop weiter. Gib ihn nicht weiter – wer ihn hat, spielt mit deinen Chips.'),
         el('div.row', el('button.btn.btn--cyan', { type: 'button', onclick: copyLink }, '🔗 Meinen Link kopieren'))),
+      el('a.admin-link', { href: '#/admin' }, '🔒 Admin'),
     );
   };
 

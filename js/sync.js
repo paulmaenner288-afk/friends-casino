@@ -152,3 +152,33 @@ export async function answerDuel(id, body) {
   await push();
   return call(`/duel/${encodeURIComponent(id)}`, { method: 'PUT', body });
 }
+
+/** Ist schon ein Admin-Passwort festgelegt? → true | false | null (offline) */
+export async function adminStatus() {
+  try { return !!(await call('/admin', { auth: false })).set; } catch { return null; }
+}
+
+/** Admin-Passwort prüfen (nur der Server kennt den Hash). → 'ok' | 'wrong' | 'unset' | 'offline' */
+export async function checkAdmin(password) {
+  try {
+    await call('/admin', { method: "POST", body: { password }, auth: false });
+    return 'ok';
+  } catch (e) {
+    if (e.status === 403) return 'wrong';
+    if (e.status === 503) return 'unset';
+    return 'offline';
+  }
+}
+
+/** Admin-Passwort einmalig festlegen. → 'ok' | 'taken' | 'short' | 'offline' */
+export async function setupAdmin(password) {
+  try {
+    await push();
+    await call('/admin/setup', { method: "POST", body: { password } });
+    return 'ok';
+  } catch (e) {
+    if (e.status === 409) return 'taken';
+    if (e.status === 400) return 'short';
+    return 'offline';
+  }
+}

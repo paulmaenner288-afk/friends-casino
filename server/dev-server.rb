@@ -6,6 +6,7 @@ require 'webrick'
 require 'json'
 require 'digest'
 require 'securerandom'
+require 'openssl'
 
 ROOT = File.expand_path(ARGV[0] || Dir.pwd)
 PORT = (ARGV[1] || 8770).to_i
@@ -18,6 +19,15 @@ ID_RE = /\A[a-z0-9]{8,40}\z/
 MACHINES = %w[fortune pirates gems neon].freeze
 DUEL_BETS = [10, 50, 100, 500, 1000].freeze
 DUEL_EXPIRE = 7 * 86_400_000
+ADMIN_FILE = File.join(File.dirname(ROOT), 'casino-dev-admin.json')
+
+def admin_row
+  File.exist?(ADMIN_FILE) ? JSON.parse(File.read(ADMIN_FILE)) : nil
+end
+
+def pbkdf2(password, salt_hex)
+  OpenSSL::PKCS5.pbkdf2_hmac(password, [salt_hex].pack('H*'), 100_000, 32, 'sha256').unpack1('H*')
+end
 
 def persist
   File.write(DB_FILE, JSON.pretty_generate(DB))
@@ -134,6 +144,7 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
   def do_GET(req, res)
     path = req.path
     return duels_route(req, res) if path == '/api/duels'
+    return json(res, 200, { set: !admin_row.nil? }) if path == '/api/admin'
     if path == '/api/friends'
       ids = req.query['ids'].to_s.split(',').select { |i| ID_RE.match?(i) }.uniq.first(60)
       list = LOCK.synchronize { ids.map { |i| DB[i] }.compact.map { |p| public_row(p) } }
@@ -156,6 +167,26 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
 
   def do_POST(req, res)
     return duels_route(req, res) if req.path == '/api/duel'
+    if req.path == '/api/admin'
+      row = admin_row
+      return json(res, 503, { error: 'not-set' }) unless row
+      given = (body_of(req) || {})['password'].to_s
+      return json(res, 200, { ok: true }) if !given.empty? && pbkdf2(given, row['salt']) == row['hash']
+      sleep 0.8
+      return json(res, 403, { error: 'password' })
+    end
+    if req.path == '/api/admin/setup'
+      me = auth(req)
+      return json(res, 403, { error: 'token' }) unless me
+      given = (body_of(req) || {})['password'].to_s
+      return json(res, 400, { error: 'too-short' }) unless given.length.between?(6, 200)
+      LOCK.synchronize do
+        return json(res, 409, { error: 'already-set' }) if admin_row
+        salt = SecureRandom.hex(16)
+        File.write(ADMIN_FILE, JSON.generate({ salt: salt, hash: pbkdf2(given, salt), owner: me['id'] }))
+      end
+      return json(res, 200, { ok: true })
+    end
     json(res, 404, { error: 'not found' })
   end
 

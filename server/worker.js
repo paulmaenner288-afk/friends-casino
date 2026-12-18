@@ -17,6 +17,10 @@
 //   POST /api/duel                Header X-Player + X-Token, Body { to, machine, bet, spins, score }
 //   PUT  /api/duel/:id            Header X-Player + X-Token, Body { score } oder { decline: true }
 //                                 Die Punkte des Herausforderers sieht der Gegner erst nach seinem Zug.
+//   GET  /api/admin               → { set: true|false }  (ist ein Admin-Passwort festgelegt?)
+//   POST /api/admin               Body { password } → { ok: true } | 403 | 503 (noch kein Passwort)
+//   POST /api/admin/setup         Header X-Player + X-Token, Body { password }: legt das Passwort einmalig fest
+//                                 (409, wenn schon eins existiert). Gespeichert wird nur Salz + PBKDF2-Hash.
 //
 // Tokens werden nur als SHA-256-Hash gespeichert.
 
@@ -77,6 +81,13 @@ function ensureSchema(db) {
       )`),
       db.prepare('CREATE INDEX IF NOT EXISTS duels_a ON duels (a, created)'),
       db.prepare('CREATE INDEX IF NOT EXISTS duels_b ON duels (b, created)'),
+      db.prepare(`CREATE TABLE IF NOT EXISTS admin (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        salt TEXT NOT NULL,
+        hash TEXT NOT NULL,
+        owner TEXT NOT NULL,
+        created INTEGER NOT NULL
+      )`),
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -288,6 +299,39 @@ async function answerDuel(db, me, id, request) {
   return json(200, { duel: duelView(row, me.id, now) });
 }
 
+const toHex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, '0')).join('');
+
+async function pbkdf2(password, saltHex) {
+  const salt = new Uint8Array(saltHex.match(/../g).map((h) => parseInt(h, 16)));
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return toHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt, iterations: 100000 }, key, 256));
+}
+
+const adminRow = (db) => db.prepare('SELECT salt, hash FROM admin WHERE id = 1').first();
+const adminPassword = (body) => (body && typeof body.password === 'string' ? body.password : '');
+
+async function adminCheck(db, request) {
+  const row = await adminRow(db);
+  if (!row) return json(503, { error: 'not-set' });
+  const given = adminPassword(await readBody(request));
+  if (!given || given.length > 200 || (await pbkdf2(given, row.salt)) !== row.hash) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json(403, { error: 'password' });
+  }
+  return json(200, { ok: true });
+}
+
+async function adminSetup(db, me, request) {
+  const given = adminPassword(await readBody(request));
+  if (given.length < 6 || given.length > 200) return json(400, { error: 'too-short' });
+  const salt = toHex(crypto.getRandomValues(new Uint8Array(16)));
+  const hash = await pbkdf2(given, salt);
+  const res = await db.prepare('INSERT OR IGNORE INTO admin (id, salt, hash, owner, created) VALUES (1, ?1, ?2, ?3, ?4)')
+    .bind(salt, hash, me.id, Date.now()).run();
+  if (!res.meta || res.meta.changes === 0) return json(409, { error: 'already-set' });
+  return json(200, { ok: true });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -300,6 +344,13 @@ export default {
 
       if (pathname === '/api/board' && request.method === 'GET') return await board(env.DB);
       if (pathname === '/api/friends' && request.method === 'GET') return await friendsList(env.DB, url);
+      if (pathname === '/api/admin' && request.method === 'GET') return json(200, { set: !!(await adminRow(env.DB)) });
+      if (pathname === '/api/admin' && request.method === 'POST') return await adminCheck(env.DB, request);
+      if (pathname === '/api/admin/setup' && request.method === 'POST') {
+        const me = await auth(env.DB, request);
+        if (!me) return json(403, { error: 'token' });
+        return await adminSetup(env.DB, me, request);
+      }
 
       if (pathname === '/api/duels' || pathname.startsWith('/api/duel')) {
         const me = await auth(env.DB, request);

@@ -21,10 +21,11 @@ import * as roulette from './games/roulette.js';
 import * as scratch from './games/scratch.js';
 import * as coinflip from './games/coinflip.js';
 import * as friends from './views/friends.js';
+import * as admin from './views/admin.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
-  freunde: friends, duell: { mount: friends.mountDuel },
+  freunde: friends, duell: { mount: friends.mountDuel }, admin,
 };
 
 let current = null; // { unmount, guard }

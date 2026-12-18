@@ -1288,3 +1288,17 @@ h1, h2, h3 { margin: 0; }
   .gamble__climb { padding: 9px 8px; font-size: 15px; white-space: nowrap; }
   .gamble__climb small { font-size: 11px; }
 }
+
+/* ------------------------------------------------------------ Admin */
+.admin { max-width: 460px; margin: 0 auto; display: grid; gap: 12px; }
+.admin__form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.admin__setup { display: grid; gap: 10px; }
+.admin__setup h2 { margin: 0; font-size: 18px; }
+.admin__err { margin: 0; min-height: 1.3em; color: var(--red); font-weight: 800; }
+.admin__err:empty { display: none; }
+.admin__bal { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 18px; }
+.admin__bal b { font-family: var(--display); color: var(--gold); }
+.admin__quick { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.admin__lock { justify-self: end; }
+.admin-link { display: block; text-align: center; margin: 24px auto 0; color: var(--muted); opacity: 0.55; font-size: 12px; text-decoration: none; }
+.admin-link:hover { opacity: 1; }
