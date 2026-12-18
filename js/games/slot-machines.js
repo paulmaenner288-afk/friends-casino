@@ -69,7 +69,7 @@ export const MACHINES = {
     feature: {
       type: 'collect',
       name: 'Multiplikator-Freispiele',
-      text: 'Jeder Glücksklee in den Freispielen erhöht den Multiplikator um +1 – für diesen und alle folgenden Spins.',
+      text: 'Jeder Goldene Klee in den Freispielen erhöht den Multiplikator um +1 – für diesen und alle folgenden Spins.',
       spins: 10,
       upgrade: { 3: 2, 4: 4, 5: 8 },
     },
@@ -78,6 +78,7 @@ export const MACHINES = {
     lines: LINES_10,
     wilds: { wild: 1 },
     scatter: 'clover',
+    token: { sym: 'tok-fortune', name: 'Goldener Klee', many: 'Goldene Klee' },
     pays: {
       cherry: { 3: 4, 4: 10, 5: 30 },
       lemon: { 3: 4, 4: 12, 5: 40 },
@@ -104,7 +105,7 @@ export const MACHINES = {
     feature: {
       type: 'expand',
       name: 'Freispiele mit Spezialsymbol',
-      text: 'Vor den Freispielen wird ein Spezialsymbol gezogen. Liegt es auf mindestens 3 Walzen, füllt es diese komplett aus und zahlt auf allen 10 Linien – überall, nicht nur nebeneinander. 3 Schatzkarten bringen +10 Freispiele.',
+      text: 'Vor den Freispielen wird ein Spezialsymbol gezogen. Liegt es auf mindestens 3 Walzen, füllt es diese komplett aus und zahlt auf allen 10 Linien – überall, nicht nur nebeneinander. 3 Goldene Schatzkarten bringen +10 Freispiele.',
       spins: 10,
       upgrade: { 3: 2, 4: 4, 5: 8 },
       retrigger: 10,
@@ -114,6 +115,7 @@ export const MACHINES = {
     lines: LINES_10,
     wilds: { map: 1 },
     scatter: 'map',
+    token: { sym: 'tok-pirates', name: 'Goldene Schatzkarte', many: 'Goldene Schatzkarten' },
     pays: {
       r10: { 3: 5, 4: 20, 5: 75 },
       rj: { 3: 5, 4: 20, 5: 75 },
@@ -144,7 +146,7 @@ export const MACHINES = {
     feature: {
       type: 'wildmult',
       name: 'Freispiele mit Kronen-Multiplikator',
-      text: 'In den Freispielen tragen die Kronen ×2 oder ×3. Liegen mehrere Kronen in einem Gewinn, werden ihre Multiplikatoren miteinander multipliziert. 3 Zauberkugeln bringen +10 Freispiele.',
+      text: 'In den Freispielen tragen die Kronen ×2 oder ×3. Liegen mehrere Kronen in einem Gewinn, werden ihre Multiplikatoren miteinander multipliziert. 3 Goldene Zauberkugeln bringen +10 Freispiele.',
       spins: 10,
       upgrade: { 3: 2, 4: 4, 5: 8 },
       retrigger: 10,
@@ -156,6 +158,7 @@ export const MACHINES = {
     wilds: { crown: 1, crown2: 2, crown3: 3 },
     wildReels: [1, 2, 3],
     scatter: 'orb',
+    token: { sym: 'tok-gems', name: 'Goldene Zauberkugel', many: 'Goldene Zauberkugeln' },
     pays: {
       topaz: { 3: 1, 4: 3, 5: 8 },
       amethyst: { 3: 1, 4: 3, 5: 8 },
@@ -182,7 +185,7 @@ export const MACHINES = {
     feature: {
       type: 'coins',
       name: 'Münz-Freispiele',
-      text: 'In den Freispielen zählen alle Liniengewinne doppelt, und auf den Walzen liegen Bonus-Münzen: Jede Münze zahlt sofort ihren Wert (×1, ×2 oder ×5 des Einsatzes). 3 Sterne bringen +10 Freispiele.',
+      text: 'In den Freispielen zählen alle Liniengewinne doppelt, und auf den Walzen liegen Bonus-Münzen: Jede Münze zahlt sofort ihren Wert (×1, ×2 oder ×5 des Einsatzes). 3 Goldsterne bringen +10 Freispiele.',
       spins: 10,
       upgrade: { 3: 2 },
       retrigger: 10,
@@ -193,6 +196,7 @@ export const MACHINES = {
     lines: LINES_5,
     wilds: {},
     scatter: 'star',
+    token: { sym: 'tok-neon', name: 'Goldstern', many: 'Goldsterne' },
     coinValues: { coin1: 1, coin2: 2, coin5: 5 },
     pays: {
       cherry: { 2: 1, 3: 8 },

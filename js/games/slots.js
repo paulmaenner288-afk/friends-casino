@@ -18,6 +18,8 @@ const betKey = (id) => `friendsCasino.slotsBet.${id}`;
 const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
 const symName = (s) => SYMBOL_NAMES[s] || s;
 const inlineSym = (s) => el('span.inline-sym', { html: symSvg(s) });
+// Das Freispiel-Symbol jedes Automaten erscheint als goldenes Token im Stil des Automaten.
+const look = (m, s) => (s === m.scatter ? m.token.sym : s);
 
 export function mount(root, rest = []) {
   const m = MACHINES[rest[0]];
@@ -33,12 +35,12 @@ function mountHall(root) {
     const top = Object.keys(m.pays).slice(-2).reverse();
     const every = Math.round(1 / L.triggerChance(m));
     return el(`a.mcard.mcard--${id}`, { href: `#/slots/${id}` },
-      el('div.mcard__art', [top[1], m.scatter, top[0]].map((s, i) => el(`span.mcard__sym${i === 1 ? '.is-mid' : ''}`, { html: symSvg(s) }))),
+      el('div.mcard__art', [top[1], m.scatter, top[0]].map((s, i) => el(`span.mcard__sym${i === 1 ? '.is-mid' : ''}`, { html: symSvg(look(m, s)) }))),
       el('div.mcard__body',
         el('span.mcard__kind', m.kind),
         el('h2.mcard__name', m.name),
         el('p.mcard__tag', m.tag),
-        el('p.mcard__feature', inlineSym(m.scatter), el('span', `3× ${symName(m.scatter)} = ${m.feature.spins} Freispiele`)),
+        el('p.mcard__feature', inlineSym(m.token.sym), el('span', `3× ${m.token.name} = ${m.feature.spins} Freispiele`)),
         el('p.mcard__fname', `✦ ${m.feature.name}`),
         el('div.mcard__foot',
           el('span.mcard__meta', `Quote ${pct(m.rtp)} · Bonus ≈ alle ${every} Spins`),
@@ -130,7 +132,7 @@ export function mountMachine(root, m, opts = {}) {
     el('div.machine__top',
       el('div.bulbs', Array.from({ length: 22 }, (_, i) => el('i', { style: { animationDelay: `${(i % 2) * 0.35}s` } }))),
       el('div.machine__title', el('span', m.title[0]), el('b', m.title[1])),
-      el('div.machine__jackpot', '★ 3× ', inlineSym(m.scatter), ` = ${F.spins} FREISPIELE ★`)),
+      el('div.machine__jackpot', '★ 3× ', inlineSym(m.token.sym), ` = ${F.spins} FREISPIELE ★`)),
     fsBanner,
     el(`div.machine__window${m.ways ? '.machine__window--ways' : ''}`,
       m.ways ? null : tagCol('l'),
@@ -161,16 +163,16 @@ export function mountMachine(root, m, opts = {}) {
       ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
     const wilds = Object.keys(m.wilds);
     const scatterRow = el('div.pay-row.pay-row--scatter', { style: { '--cols': counts.length } },
-      el('span.pay-row__sym', { html: symSvg(m.scatter) }),
-      el('span.pay-row__name', `${symName(m.scatter)} (Scatter)`),
+      el('span.pay-row__sym', { html: symSvg(m.token.sym) }),
+      el('span.pay-row__name', `${m.token.name} (Scatter)`),
       ...counts.map((n) => el('span.pay-row__val', m.scatterPays[n] ? [el('small', `${n}×`), fmt(m.scatterPays[n] * bet)] : '')));
     const segs = Object.entries(F.upgrade).map(([k, v]) => `${k} Scatter: ${v} von ${UPGRADE_SEGMENTS} Feldern${v === UPGRADE_SEGMENTS ? ' (garantiert)' : ` (${Math.round((v / UPGRADE_SEGMENTS) * 100)} %)`}`).join(' · ');
     const rules = [
       m.ways
         ? 'Gewinne zählen auf 243 Wegen: gleiche Symbole auf benachbarten Walzen ab Walze 1, egal in welcher Reihe. Gewinn = Wert × Anzahl der Wege.'
         : `Gewinne zählen auf den ${m.lines.length} Linien von links nach rechts. Pro Linie zählt der höchste Gewinn.`,
-      wilds.length ? `${wilds.map(symName).filter((x, i, a) => a.indexOf(x) === i).join(' / ')} ersetzt jedes Symbol außer dem Scatter${m.wildReels ? ' (nur auf Walze 2–4)' : ''}.` : 'Ohne Wild – dafür mit Münzen in den Freispielen.',
-      `${symName(m.scatter)} zählt überall (Scatter, Gewinn × Gesamteinsatz). Ab 3 Stück: ${F.spins} Freispiele mit dem Einsatz, der sie ausgelöst hat.`,
+      wilds.length ? `${wilds.map((w) => (w === m.scatter ? m.token.name : symName(w))).filter((x, i, a) => a.indexOf(x) === i).join(' / ')} ersetzt jedes Symbol außer dem Scatter${m.wildReels ? ' (nur auf Walze 2–4)' : ''}.` : 'Ohne Wild – dafür mit Münzen in den Freispielen.',
+      `${m.token.name} zählt überall (Scatter, Gewinn × Gesamteinsatz). Pro Walze kann höchstens eins liegen – 3 auf 3 Walzen bringen ${F.spins} Freispiele mit dem Einsatz, der sie ausgelöst hat.`,
       `Upgrade-Rad: Chance auf ${F.spins * 2} statt ${F.spins} Freispiele – ${segs}.`,
       `${F.name}: ${F.text}`,
       m.specials ? `Mögliche Spezialsymbole: ${m.specials.map(symName).join(', ')} (jedes gleich wahrscheinlich).` : null,
@@ -214,7 +216,7 @@ export function mountMachine(root, m, opts = {}) {
     else fsExtra.replaceChildren(el('small', 'MÜNZEN · LINIEN ×2'), inlineSym('coin5'));
   }
 
-  const cell = (s) => el('div.cell', { 'data-sym': s, html: symSvg(s) });
+  const cell = (s) => el(s === m.scatter ? 'div.cell.is-token' : 'div.cell', { 'data-sym': s, html: symSvg(look(m, s)) });
 
   function renderGrid() {
     reels.forEach(({ strip }, r) => {
@@ -228,7 +230,7 @@ export function mountMachine(root, m, opts = {}) {
   function clearLines() {
     paylines.replaceChildren();
     reelBox.querySelectorAll('.cell.is-win').forEach((c) => c.classList.remove('is-win'));
-    reelBox.classList.remove('has-win');
+    reelBox.classList.remove('has-win', 'is-token-hit');
   }
 
   function markCells(cells) {
@@ -274,6 +276,7 @@ export function mountMachine(root, m, opts = {}) {
     const fast = calm();
     const quick = mode === 'free';
     let seen = 0;
+    let landed = 0;
     const teaseFrom = [];
     for (let r = 0; r < m.reels; r++) {
       teaseFrom[r] = seen >= 2;
@@ -310,8 +313,13 @@ export function mountMachine(root, m, opts = {}) {
         strip.style.transform = 'translateY(0)';
         strip.replaceChildren(...fin.map(cell));
         if (fin.includes(m.scatter)) {
-          strip.querySelectorAll(`[data-sym="${m.scatter}"]`).forEach((c) => c.classList.add('is-scatter'));
+          strip.querySelectorAll(`[data-sym="${m.scatter}"]`).forEach((c) => {
+            c.classList.add('is-scatter');
+            landed++;
+            if (mode !== 'free' || m.feature.retrigger) floatText(c, landed >= 3 ? `${landed}× FREISPIELE!` : `${landed}/3`, 'win');
+          });
           sfx.coinLand();
+          if (landed >= 3) reelBox.classList.add('is-token-hit');
         }
         resolve();
       }, dur + 30);
@@ -388,7 +396,7 @@ export function mountMachine(root, m, opts = {}) {
       showWins(res);
       const parts = [];
       if (res.wins.length) parts.push(res.wins.length === 1 ? (m.ways ? '1 Gewinn' : '1 Gewinnlinie') : `${res.wins.length} ${m.ways ? 'Gewinne' : 'Gewinnlinien'}`);
-      if (res.scatter.amount) parts.push(`${res.scatter.count}× ${symName(m.scatter)}: ${fmt(res.scatter.amount)}`);
+      if (res.scatter.amount) parts.push(`${res.scatter.count}× ${res.scatter.count > 1 ? m.token.many : m.token.name}: ${fmt(res.scatter.amount)}`);
       msg.textContent = `${parts.join(' · ')}!`;
       if (res.tier === 'big' || res.tier === 'mega' || res.tier === 'jackpot') {
         countUp(winNum, 0, res.total, 1500);
@@ -424,10 +432,11 @@ export function mountMachine(root, m, opts = {}) {
     clearInterval(cycleTimer);
     clearLines();
     markCells(scatterCellsOf(grid));
-    msg.replaceChildren(`${fs.scatters}× `, inlineSym(m.scatter), ' – FREISPIELE!');
+    reelBox.classList.add('is-token-hit');
+    msg.replaceChildren(`${fs.scatters}× `, inlineSym(m.token.sym), ' – FREISPIELE!');
     sfx.bigWin();
     confetti(140);
-    await sleep(calm() ? 300 : 1300);
+    await sleep(calm() ? 300 : 2000);
     if (!alive) return;
     if (!fs.upgradeDone) await upgradeDialog();
     if (!alive) return;
@@ -592,7 +601,7 @@ export function mountMachine(root, m, opts = {}) {
       const result = el('p.uw__result', { 'aria-live': 'polite' }, n20 === segs.length ? 'Alle Felder zeigen 20 – garantiert!' : `${n20} von ${segs.length} Feldern bringen ${big} Freispiele.`);
       const btn = el('button.btn.btn--gold.btn--xl', { type: 'button' }, 'Upgrade-Rad drehen');
       const body = el('div.uw',
-        el('div.uw__scatters', Array.from({ length: fs.scatters }, () => el('span.uw__scatter', { html: symSvg(m.scatter) }))),
+        el('div.uw__scatters', Array.from({ length: fs.scatters }, () => el('span.uw__scatter', { html: symSvg(m.token.sym) }))),
         el('div.uw__title', `${F.spins} FREISPIELE!`),
         el('p.uw__lead', `Dreh das Upgrade-Rad – mit Glück werden daraus ${big}!`),
         el('div.uw__wheel', svg, el('div.uw__pointer')),

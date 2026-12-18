@@ -209,6 +209,47 @@ const DEFS = `
   <symbol id="sym-coin1" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#7a4a00">×1</text></symbol>
   <symbol id="sym-coin2" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#7a4a00">×2</text></symbol>
   <symbol id="sym-coin5" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#b3002a">×5</text></symbol>
+  <radialGradient id="g-tokface" cx=".38" cy=".3" r=".85"><stop offset="0" stop-color="#fffbe0"/><stop offset=".35" stop-color="#ffe066"/><stop offset=".75" stop-color="#f0a800"/><stop offset="1" stop-color="#a86a00"/></radialGradient>
+  <linearGradient id="g-tokrim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff6c2"/><stop offset=".3" stop-color="#ffc21a"/><stop offset=".6" stop-color="#a86a00"/><stop offset=".8" stop-color="#ffd23f"/><stop offset="1" stop-color="#7a4a00"/></linearGradient>
+  <symbol id="sym-tokcoin" viewBox="0 0 100 100">
+  <circle cx="50" cy="44" r="41" fill="#ffd23f" opacity=".22"/>
+  <circle cx="50" cy="44" r="37" fill="url(#g-tokrim)" stroke="#5a3200" stroke-width="2.5"/>
+  <circle cx="50" cy="44" r="30" fill="url(#g-tokface)" stroke="#fff3b0" stroke-width="1.5"/>
+  <circle cx="50" cy="44" r="33.5" fill="none" stroke="#fff6c2" stroke-width="2" stroke-dasharray="2 4.6" opacity=".9"/>
+  <ellipse cx="37" cy="26" rx="11" ry="5" fill="#fff" opacity=".7" transform="rotate(-32 37 26)"/>
+  </symbol>
+  <symbol id="sym-tok-fortune" viewBox="0 0 100 100">
+  <use href="#sym-tokcoin" width="100" height="100"/>
+  <g transform="translate(50 43) scale(.46) translate(-50 -46)" stroke="#0b5a22" stroke-width="3" fill="url(#g-clover)">
+    <path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z"/><path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(90 50 46)"/><path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(180 50 46)"/><path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(270 50 46)"/>
+  </g>
+  <path d="M50 46 C 54 54 55 58 58 62" stroke="#0b6b2a" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+  <circle cx="50" cy="43" r="3" fill="#ffd23f" stroke="#7a4a00" stroke-width="1"/>
+  <rect x="13" y="73" width="74" height="19" rx="9.5" fill="#1f8a2a" stroke="#fff3b0" stroke-width="2"/><text x="50" y="87.5" text-anchor="middle" font-size="13" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff" letter-spacing="1">BONUS</text>
+  </symbol>
+  <symbol id="sym-tok-pirates" viewBox="0 0 100 100">
+  <use href="#sym-tokcoin" width="100" height="100"/>
+  <path d="M31 31 L 41 27 L 59 31 L 69 27 V 57 L 59 61 L 41 57 L 31 61 Z" fill="url(#g-paper)" stroke="#5a3200" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M36 53 C 42 48 40 41 48 40 C 54 39 53 35 58 34" stroke="#7a4a1a" stroke-width="2" fill="none" stroke-dasharray="3 3" stroke-linecap="round"/>
+  <path d="M55 33 L 63 41 M63 33 L 55 41" stroke="#e8132e" stroke-width="4" stroke-linecap="round"/>
+  <rect x="13" y="73" width="74" height="19" rx="9.5" fill="#c8102e" stroke="#fff3b0" stroke-width="2"/><text x="50" y="87.5" text-anchor="middle" font-size="10.5" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff" letter-spacing="1">WILD · BONUS</text>
+  </symbol>
+  <symbol id="sym-tok-gems" viewBox="0 0 100 100">
+  <use href="#sym-tokcoin" width="100" height="100"/>
+  <path d="M38 62 L 41 56 H 59 L 62 62 Z" fill="#7a4a00"/>
+  <circle cx="50" cy="40" r="17" fill="url(#g-orb)" stroke="#e4fdff" stroke-width="2"/>
+  <path d="M50 30 L 52 38 L 59 40 L 52 42 L 50 50 L 48 42 L 41 40 L 48 38 Z" fill="#fff" opacity=".95"/>
+  <ellipse cx="43" cy="32" rx="5" ry="3" fill="#fff" opacity=".6" transform="rotate(-30 43 32)"/>
+  <rect x="13" y="73" width="74" height="19" rx="9.5" fill="#7b1fff" stroke="#fff3b0" stroke-width="2"/><text x="50" y="87.5" text-anchor="middle" font-size="13" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff" letter-spacing="1">BONUS</text>
+  </symbol>
+  <symbol id="sym-tok-neon" viewBox="0 0 100 100">
+  <polygon points="50,2 61.8,30.7 92.8,33 69,53 76.5,83.2 50,66.8 23.5,83.2 31,53 7.2,33 38.2,30.7" fill="#ff2bd6" opacity=".35"/>
+  <polygon points="50,7 60.6,33 88.6,35 67.1,53.2 73.9,80.4 50,65.6 26.1,80.4 32.9,53.2 11.4,35 39.4,33" fill="url(#g-tokrim)" stroke="#ff2bd6" stroke-width="3" stroke-linejoin="round"/>
+  <polygon points="50,19 57.5,37.6 77,39 62,51.6 66.8,70.6 50,60.3 33.2,70.6 38,51.6 23,39 42.5,37.6" fill="url(#g-tokface)" stroke="#fff3b0" stroke-width="1.5" stroke-linejoin="round"/>
+  <text x="50" y="57" text-anchor="middle" font-size="17" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#b3002a">7</text>
+  <polygon points="50,14 55,30 42,31" fill="#fff" opacity=".6"/>
+  <rect x="13" y="73" width="74" height="19" rx="9.5" fill="#ff2bd6" stroke="#fff3b0" stroke-width="2"/><text x="50" y="87.5" text-anchor="middle" font-size="13" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff" letter-spacing="1">BONUS</text>
+  </symbol>
   <symbol id="chip" viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="30" fill="url(#g-chip)" stroke="#5a0040" stroke-width="1.5"/>
     <circle cx="32" cy="32" r="25" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="8 11.635"/>

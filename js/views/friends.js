@@ -333,7 +333,7 @@ export function mount(root) {
     const parts = [head2];
     if (inc.length) {
       parts.push(el('h3.fduels__sub', 'Herausforderungen an dich'), ...inc.map((d) => el('div.duel-row.is-incoming',
-        el('span.duel-row__art', { html: symSvg(MACHINES[d.machine] ? MACHINES[d.machine].scatter : 'star') }),
+        el('span.duel-row__art', { html: symSvg(MACHINES[d.machine] ? MACHINES[d.machine].token.sym : 'star') }),
         el('div.duel-row__text', el('b', `${d.fromName} fordert dich heraus!`), el('small', `${desc(d)} · ${ago(d.created)}`)),
         el('div.duel-row__btns',
           el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => acceptDuel(d) }, 'Annehmen'),
@@ -341,7 +341,7 @@ export function mount(root) {
     }
     if (out.length) {
       parts.push(el('h3.fduels__sub', 'Warten auf Antwort'), ...out.map((d) => el('div.duel-row',
-        el('span.duel-row__art', { html: symSvg(MACHINES[d.machine] ? MACHINES[d.machine].scatter : 'star') }),
+        el('span.duel-row__art', { html: symSvg(MACHINES[d.machine] ? MACHINES[d.machine].token.sym : 'star') }),
         el('div.duel-row__text', el('b', `${d.toName} ist dran`), el('small', `${desc(d)} · dein Ergebnis: ${fmt(d.fromScore)}`)))));
     }
     if (done.length) {
