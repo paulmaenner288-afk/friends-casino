@@ -7,6 +7,7 @@ import { sfx } from '../audio.js';
 import { chipRack, chipToken, gameHeader } from '../ui.js';
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
+import { offerSpot, gambleText } from '../gamble.js';
 import { WHEEL, colorOf, settle, spinNumber, betLabel, payOf } from './roulette-logic.js';
 
 const HIST_KEY = 'friendsCasino.rouletteHist';
@@ -127,6 +128,7 @@ export function mount(root) {
   const spinBtn = el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: spin }, 'DREHEN');
   const rack = chipRack(chipVal, (v) => { chipVal = v; });
   const hint = el('div');
+  const offer = offerSpot('roulette');
   const btns = el('div.btn-row',
     el('button.btn.btn--ghost', { type: 'button', onclick: undo }, '↶ Zurück'),
     el('button.btn.btn--ghost', { type: 'button', onclick: clearBets }, 'Löschen'),
@@ -141,7 +143,7 @@ export function mount(root) {
       el('div.roulette__table',
         el('div.felt.felt--roulette', board),
         el('div.roulette__bar', el('span', 'Gesamteinsatz: '), totalEl, msg),
-        rack, btns, hint)),
+        offer.el, rack, btns, hint)),
     el('details.paytable', el('summary', '📋 Wetten & Auszahlungen'), el('ul.rules-list',
       el('li', 'Einzelne Zahl (0–36): 35:1'),
       el('li', 'Dutzend (1–12, 13–24, 25–36) und Kolonne (2:1-Felder): 2:1'),
@@ -236,6 +238,7 @@ export function mount(root) {
     const total = totalBet();
     if (!total || !st.take(total)) { sfx.error(); return; }
     spinning = true;
+    offer.dismiss();
     clearResult();
     lastBets = { ...bets };
     paintBets();
@@ -339,6 +342,7 @@ export function mount(root) {
     bets = {};
     history = [];
     paintBets();
+    if (alive && res.total > 0) offer.show(res.total, total, (v) => { if (alive) msg.textContent = gambleText(v, res.total); });
   }
 
   placeBall(0, 176);
@@ -348,6 +352,7 @@ export function mount(root) {
 
   return () => {
     alive = false;
+    offer.dismiss();
     offChips();
     finalize(false);
   };

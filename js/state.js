@@ -23,7 +23,12 @@ export const GAMES = {
 export const COLORS = ['#ff2bd6', '#ffd23f', '#2de2e6', '#39ff88', '#ff7a18', '#b46bff', '#ff3864', '#00b3ff'];
 
 const COUNTERS = ['blackjacks', 'jackpots', 'bigWins', 'megaWins', 'splitBoth', 'doubleWins', 'pokerPots', 'allinWins',
-  'foldWins', 'monster', 'straightUp', 'scratchTop', 'flipStreak', 'flipBest', 'rescues', 'highBets'];
+  'foldWins', 'monster', 'straightUp', 'scratchTop', 'flipStreak', 'flipBest', 'rescues', 'highBets',
+  'freeSpins', 'fsUpgrades', 'fsBest', 'gambles', 'gambleWins', 'ladderTop', 'cardStreak', 'cardBest',
+  'duelsPlayed', 'duelsWon', 'duelsLost'];
+
+export const ID_RE = /^[a-z0-9]{8,40}$/;
+const NEWS_MAX = 8;
 
 function blankStats() {
   const rounds = {};
@@ -31,7 +36,7 @@ function blankStats() {
   for (const g of Object.keys(GAMES)) { rounds[g] = 0; wins[g] = 0; }
   const c = {};
   for (const k of COUNTERS) c[k] = 0;
-  return { rounds, wins, wagered: 0, won: 0, biggest: { amount: 0, game: null, at: 0 }, peak: START_CHIPS, c };
+  return { rounds, wins, wagered: 0, won: 0, biggest: { amount: 0, game: null, at: 0 }, peak: START_CHIPS, c, machines: {} };
 }
 
 let S = null;
@@ -61,6 +66,13 @@ export function normalize(raw) {
   s.stats.wins = { ...base.wins, ...(s.stats.wins || {}) };
   s.stats.c = { ...base.c, ...(s.stats.c || {}) };
   s.stats.biggest = { ...base.biggest, ...(s.stats.biggest || {}) };
+  s.stats.machines = { ...(s.stats.machines || {}) };
+  s.friends = [...new Set((Array.isArray(s.friends) ? s.friends : []).filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, 60);
+  s.news = Array.isArray(s.news) ? s.news.slice(0, NEWS_MAX) : [];
+  s.duelsSeen = Array.isArray(s.duelsSeen) ? s.duelsSeen.slice(-200) : [];
+  if (!s.day || typeof s.day.d !== 'string') s.day = { d: localDay(), start: s.chips + s.table };
+  if (s.gamble && !(s.gamble.v >= 0)) s.gamble = null;
+  if (s.fs && !(s.fs.total > 0)) s.fs = null;
   s.ach ||= {};
   s.dailyCount ||= 0;
   s.lastRescue ||= 0;
@@ -80,6 +92,7 @@ export function load() {
 
 export function save() {
   if (!S) return;
+  ensureDay();
   S.saved = Date.now();
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* voll */ }
   emit('save', S);
@@ -112,7 +125,14 @@ export function setColor(c) { S.color = c; save(); emit('name', S.name); }
 export const chips = () => (S ? S.chips : 0);
 /** Für die Anzeige: Gewinne, deren Animation noch läuft, zählen erst danach hoch. */
 export const shownChips = () => Math.max(0, chips() - held);
-export const total = () => (S ? S.chips + S.table : 0);
+export const total = () => (S ? S.chips + S.table + (S.gamble ? S.gamble.v : 0) : 0);
+
+/** Tagesbilanz: Stand zu Beginn des Tages merken. */
+function ensureDay() {
+  const d = localDay();
+  if (S.day.d !== d) S.day = { d, start: total() };
+}
+export const todayNet = () => (S ? total() - S.day.start : 0);
 
 export function canAfford(n) { return S && n > 0 && S.chips >= n; }
 
@@ -120,6 +140,7 @@ export function canAfford(n) { return S && n > 0 && S.chips >= n; }
 export function take(n) {
   n = Math.floor(n);
   if (!canAfford(n)) return false;
+  ensureDay();
   S.chips -= n;
   save();
   emit('chips', shownChips());
@@ -130,6 +151,7 @@ export function take(n) {
 export function give(n, { hold = false } = {}) {
   n = Math.floor(n);
   if (!(n > 0)) return 0;
+  ensureDay();
   S.chips += n;
   if (hold) held += n;
   bumpPeak();
@@ -152,7 +174,7 @@ export function setTable(n) {
 }
 
 function bumpPeak() {
-  const t = S.chips + S.table;
+  const t = total();
   if (t > S.stats.peak) S.stats.peak = t;
 }
 
@@ -162,7 +184,7 @@ function bumpPeak() {
  * Eine gespielte Runde verbuchen. stake = Gesamteinsatz, payout = Auszahlung inkl. Einsatz.
  * extra: Zähler, die erhöht werden sollen, z. B. { blackjacks: 1 }.
  */
-export function round(game, stake, payout, extra = {}) {
+export function round(game, stake, payout, extra = {}, meta = {}) {
   const st = S.stats;
   st.rounds[game] = (st.rounds[game] || 0) + 1;
   st.wagered += stake;
@@ -174,6 +196,10 @@ export function round(game, stake, payout, extra = {}) {
   for (const [k, v] of Object.entries(extra)) {
     if (k === 'flipStreak') { st.c.flipStreak = v; st.c.flipBest = Math.max(st.c.flipBest, v); } else st.c[k] = (st.c[k] || 0) + v;
   }
+  if (meta.machine) st.machines[meta.machine] = (st.machines[meta.machine] || 0) + 1;
+  const where = meta.machine || game;
+  if (extra.jackpots) addNews('jackpot', where, payout);
+  else if (net >= 1000 && net >= stake * 10) addNews(net >= stake * 30 ? 'mega' : 'big', where, net);
   bumpPeak();
   save();
   emit('stats', S);
@@ -181,6 +207,39 @@ export function round(game, stake, payout, extra = {}) {
 
 export function bump(counter, by = 1) {
   S.stats.c[counter] = (S.stats.c[counter] || 0) + by;
+  save();
+  emit('stats', S);
+}
+
+/** Gewinn ohne eigenen Einsatz (Freispiele): zählt als Gewinn, nicht als Runde. */
+export function bonusWin(game, amount, stake, meta = {}) {
+  const st = S.stats;
+  st.won += amount;
+  const net = amount - (stake || 0);
+  if (net > st.biggest.amount) st.biggest = { amount: net, game, at: Date.now() };
+  if (meta.kind) addNews(meta.kind, meta.machine || game, amount);
+  bumpPeak();
+  save();
+  emit('stats', S);
+}
+
+/** Highlights für die Freundesliste (neueste zuerst). */
+export function addNews(kind, game, amount) {
+  S.news.unshift({ t: Date.now(), k: kind, g: game, a: Math.max(0, Math.floor(amount || 0)) });
+  S.news = S.news.slice(0, NEWS_MAX);
+}
+
+export function favoriteMachine(s = S) {
+  let best = null;
+  let n = 0;
+  for (const [g, r] of Object.entries(s.stats.machines || {})) if (r > n) { best = g; n = r; }
+  return best;
+}
+
+/** Zähler auf das Maximum setzen (Bestwerte). */
+export function maxCounter(counter, value) {
+  if (!(value > (S.stats.c[counter] || 0))) return;
+  S.stats.c[counter] = Math.floor(value);
   save();
   emit('stats', S);
 }
@@ -213,7 +272,7 @@ export function claimDaily(amount) {
   return true;
 }
 
-export const isBroke = () => S && S.chips + S.table < BROKE_BELOW;
+export const isBroke = () => S && total() < BROKE_BELOW && !S.fs;
 export const rescueIn = () => (S ? Math.max(0, S.lastRescue + RESCUE_EVERY - Date.now()) : 0);
 export const rescueReady = () => isBroke() && rescueIn() === 0;
 
@@ -235,7 +294,81 @@ export function unlock(id) {
   return true;
 }
 
-/** Kurzfassung für die Rangliste. */
+// ---------------------------------------------------------------- Freispiele & Risiko
+
+/** Offene Freispiele merken (überleben ein Neuladen). null = keine. */
+export function setFeature(fs) {
+  S.fs = fs ? { ...fs } : null;
+  save();
+}
+export const feature = () => (S && S.fs) || null;
+
+/** Gewinn ins Risiko nehmen: wird vom Guthaben abgezogen, bis man ihn nimmt oder verliert. */
+export function beginGamble(value, game, stake) {
+  value = Math.floor(value);
+  if (S.gamble || !(value > 0) || S.chips < value) return false;
+  S.chips -= value;
+  S.gamble = { v: value, start: value, game, stake: Math.floor(stake || 0), steps: 0 };
+  save();
+  emit('chips', shownChips());
+  return true;
+}
+export const gamble = () => (S && S.gamble) || null;
+export function setGamble(value) {
+  S.gamble.v = Math.max(0, Math.floor(value));
+  S.gamble.steps++;
+  save();
+}
+/** Risiko beenden: aktueller Wert geht aufs Guthaben. → { v, start, game, stake } */
+export function endGamble() {
+  const g = S.gamble;
+  if (!g) return null;
+  S.gamble = null;
+  const c = S.stats.c;
+  if (g.steps > 0) {
+    c.gambles++;
+    if (g.v > g.start) c.gambleWins++;
+    const net = g.v - g.stake;
+    if (g.v > g.start && net > S.stats.biggest.amount) S.stats.biggest = { amount: net, game: g.game, at: Date.now() };
+  }
+  if (g.v > 0) give(g.v);
+  else save();
+  emit('chips', shownChips());
+  emit('stats', S);
+  return g;
+}
+
+// ---------------------------------------------------------------- Freunde
+
+export const friends = () => (S ? S.friends : []);
+export function addFriend(id) {
+  if (!ID_RE.test(id) || id === S.id || S.friends.includes(id)) return false;
+  S.friends.push(id);
+  save();
+  emit('friends', S.friends);
+  emit('stats', S);
+  return true;
+}
+export function removeFriend(id) {
+  S.friends = S.friends.filter((x) => x !== id);
+  save();
+  emit('friends', S.friends);
+}
+
+/** Abgeschlossenes Duell einmalig in der Statistik verbuchen. result: 'won' | 'lost' | 'draw' */
+export function noteDuel(id, result, opponent) {
+  if (S.duelsSeen.includes(id)) return false;
+  S.duelsSeen.push(id);
+  S.duelsSeen = S.duelsSeen.slice(-200);
+  S.stats.c.duelsPlayed++;
+  if (result === 'won') { S.stats.c.duelsWon++; addNews('duel', 'slots', 0); }
+  if (result === 'lost') S.stats.c.duelsLost++;
+  save();
+  emit('stats', S);
+  return true;
+}
+
+/** Kurzfassung für Rangliste und Freundesliste. */
 export function summary() {
   return {
     color: S.color,
@@ -245,6 +378,13 @@ export function summary() {
     rounds: totalRounds(),
     ach: Object.keys(S.ach).length,
     peak: S.stats.peak,
+    today: todayNet(),
+    news: S.news.slice(0, 5),
+    games: { ...S.stats.rounds },
+    machine: favoriteMachine(),
+    bonus: S.stats.c.freeSpins,
+    duelW: S.stats.c.duelsWon,
+    duelL: S.stats.c.duelsLost,
   };
 }
 

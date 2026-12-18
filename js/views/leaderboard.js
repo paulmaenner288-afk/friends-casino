@@ -4,6 +4,7 @@ import { el, fmt, fmtShort, ago, safeColor } from '../util.js';
 import * as st from '../state.js';
 import { fetchBoard, push, syncStatus, onSync } from '../sync.js';
 import { chipIcon } from '../ui.js';
+import { toast } from '../fx.js';
 
 const STATUS_TEXT = {
   online: 'Live verbunden',
@@ -39,6 +40,15 @@ export function mount(root) {
     return parts.join(' · ');
   };
 
+  const friendBtn = (p) => {
+    if (p.id === st.player().id) return null;
+    if (st.friends().includes(p.id)) return el('span.friend-tag', '🤝 Freund');
+    return el('button.friend-add', {
+      type: 'button', 'aria-label': `${p.name} als Freund hinzufügen`,
+      onclick: () => { if (st.addFriend(p.id)) { toast(`${p.name} ist jetzt dein Freund! 🤝`, 'win'); load(); } },
+    }, '+ Freund');
+  };
+
   const render = (players, offline) => {
     const me = st.player();
     const mine = { id: me.id, name: me.name, chips: st.total(), info: st.summary(), updated: Date.now() };
@@ -51,13 +61,14 @@ export function mount(root) {
         i === 0 ? el('div.podium__crown', '👑') : null,
         avatar(p, '.avatar--lg'),
         el('div.podium__name', p.name),
+        friendBtn(p),
         el('div.podium__chips', chipIcon(), fmt(p.chips)),
         el('div.podium__block', el('span', String(i + 1))));
     }));
     list.replaceChildren(...all.slice(3).map((p, k) => el(`li.board__row${p.id === me.id ? '.is-me' : ''}`,
       el('span.board__rank', `${k + 4}.`),
       avatar(p),
-      el('div.board__who', el('b', p.name, p.id === me.id ? el('em', ' (du)') : null), el('small', sub(p) || 'Noch keine Runde gespielt')),
+      el('div.board__who', el('b', p.name, p.id === me.id ? el('em', ' (du)') : null, friendBtn(p)), el('small', sub(p) || 'Noch keine Runde gespielt')),
       el('div.board__chips', chipIcon(), fmt(p.chips), el('small', p.id === me.id ? 'jetzt' : ago(p.updated || 0))))));
     const n = all.length;
     note.textContent = offline

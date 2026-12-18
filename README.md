@@ -7,7 +7,7 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 
 | Spiel | Regeln | Auszahlungsquote |
 |---|---|---|
-| **Slots** „Friends Fortune“ | 5 Walzen, 3 Reihen, 10 Gewinnlinien, Wild, Jackpot bei 5× 7 oder 5× Wild | 96,1 % (exakt berechnet) |
+| **Slots** (4 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen). 3 Bonus-Symbole = 10 Freispiele, Upgrade-Rad auf 20 | 95,9–96,7 % (exakt berechnet, inkl. Freispiele) |
 | **Blackjack** | 6 Decks, Dealer zieht bis 16 / steht ab 17, Blackjack 3:2, Double, Split bis 4 Hände | ≈ 99,5 % mit guter Strategie |
 | **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner, Side-Pots, Split-Pots | 100 % (keine Gebühr) |
 | **Roulette** | Europäisch (0–36), Zahlen, Rot/Schwarz, Gerade/Ungerade, Dutzende, Kolonnen, Hälften | 97,3 % |
@@ -15,7 +15,8 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 | **Coin Flip** | Kopf oder Zahl, Gewinn verdoppelt | 100 % |
 
 Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (1.000 pro Stunde, wenn du pleite bist),
-gemeinsame Rangliste, Profil mit Statistik, 20 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
+gemeinsame Rangliste, Freundesliste mit Tagesvergleich, Highlights und Slot-Duellen (10 Spins, keine Chip-Übertragung),
+Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), Profil mit Statistik, 28 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
 mit dem du deinen Stand auf ein anderes Gerät mitnimmst.
 
 Alle Zufallsergebnisse kommen aus `crypto.getRandomValues` (ohne Verzerrung), Karten werden per Fisher-Yates gemischt.

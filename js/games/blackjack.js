@@ -7,6 +7,7 @@ import { cardEl, flipCard } from '../cards.js';
 import { chipRack, chipToken, gameHeader, CHIP_VALUES } from '../ui.js';
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
+import { offerSpot, gambleText } from '../gamble.js';
 import * as bj from './blackjack-logic.js';
 
 const SAVE_KEY = 'friendsCasino.bj';
@@ -71,7 +72,8 @@ export function mount(root) {
   const betStack = el('div.bet-stack');
   const controls = el('div.table-controls');
   const hint = el('div');
-  root.append(gameHeader('Blackjack', 'Klassische Regeln · 6 Decks · Blackjack zahlt 3:2'), table, controls, hint,
+  const offer = offerSpot('blackjack');
+  root.append(gameHeader('Blackjack', 'Klassische Regeln · 6 Decks · Blackjack zahlt 3:2'), table, offer.el, controls, hint,
     el('details.paytable', el('summary', '📋 Regeln'), el('ul.rules-list',
       el('li', 'Ziel: näher an 21 als der Dealer, ohne darüber zu kommen. Bildkarten zählen 10, Asse 1 oder 11.'),
       el('li', 'Blackjack (Ass + Zehnerwert mit den ersten zwei Karten) zahlt 3:2, normale Gewinne 1:1.'),
@@ -231,6 +233,7 @@ export function mount(root) {
     if (busy || bet <= 0) return;
     if (!st.take(bet)) { sfx.error(); return; }
     busy = true;
+    offer.dismiss();
     lastBet = bet;
     localStorage.setItem('friendsCasino.bjLast', bet);
     clearTable();
@@ -340,6 +343,13 @@ export function mount(root) {
     busy = false;
     bet = Math.min(lastBet, st.chips());
     renderControls();
+    if (alive && net > 0) {
+      offer.show(payout, staked, (v) => {
+        if (!alive) return;
+        say(gambleText(v, payout), v > payout ? 'is-good' : v === 0 ? 'is-bad' : '');
+        if (!r || r.phase === 'done') { bet = Math.min(bet, st.chips()); renderControls(); }
+      });
+    }
   }
 
   // ---------- Tastatur
@@ -368,6 +378,7 @@ export function mount(root) {
 
   return () => {
     alive = false;
+    offer.dismiss();
     document.removeEventListener('keydown', onKey);
     if (r && r.phase === 'dealer') {
       bj.playDealer(r);

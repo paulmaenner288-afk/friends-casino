@@ -6,6 +6,7 @@ import * as bj from '../js/games/blackjack-logic.js';
 import * as pk from '../js/games/poker-logic.js';
 import * as rl from '../js/games/roulette-logic.js';
 import * as sc from '../js/games/scratch-logic.js';
+import * as gm from '../js/games/gamble-logic.js';
 import { randInt } from '../js/rng.js';
 
 export function runTests(report) {
@@ -23,23 +24,116 @@ export function runTests(report) {
   t('Zufall gleichverteilt (3 Werte)', counts.every((c) => Math.abs(c - 10000) < 400), counts.join(' / '));
 
   // ---------- Slots
-  const ex = slots.exactRTP();
-  t('Slots: Auszahlungsquote exakt 96,1 %', Math.abs(ex.rtp - 0.961) < 0.001, (ex.rtp * 100).toFixed(2) + ' %');
-  t('Slots: Wild ersetzt', slots.lineResult(['wild', 'bell', 'bell', 'lemon', 'bell']).symbol === 'bell');
-  t('Slots: 5 Wild = Höchstgewinn', slots.lineResult(['wild', 'wild', 'wild', 'wild', 'wild']).mult === 2500);
-  t('Slots: Wild-Reihe schlägt kleineres Symbol', slots.lineResult(['wild', 'wild', 'wild', 'cherry', 'lemon']).symbol === 'wild');
-  t('Slots: Kein Gewinn bei 2 gleichen', slots.lineResult(['star', 'star', 'bell', 'star', 'star']) === null);
+  const { MACHINES: M } = slots;
+  const fo = M.fortune;
+  t('Slots: Wild ersetzt', slots.lineResult(fo, ['wild', 'bell', 'bell', 'lemon', 'bell']).symbol === 'bell');
+  t('Slots: 5 Wild = Höchstgewinn', slots.lineResult(fo, ['wild', 'wild', 'wild', 'wild', 'wild']).mult === 2500);
+  t('Slots: Wild-Reihe schlägt kleineres Symbol', slots.lineResult(fo, ['wild', 'wild', 'wild', 'cherry', 'lemon']).symbol === 'wild');
+  t('Slots: Kein Gewinn bei 2 gleichen', slots.lineResult(fo, ['star', 'star', 'bell', 'star', 'star']) === null);
+  t('Slots: Wild ersetzt keinen Scatter', slots.lineResult(fo, ['clover', 'wild', 'clover', 'bell', 'bell']) === null);
   const grid = [
     ['seven', 'seven', 'seven', 'seven', 'seven'],
     ['cherry', 'lemon', 'bell', 'star', 'diamond'],
     ['lemon', 'bell', 'cherry', 'diamond', 'star'],
   ];
-  const ev = slots.evaluate(grid, 100);
+  const ev = slots.evaluate(fo, grid, 100);
   t('Slots: 5×7 auf Linie 2 = JACKPOT', ev.jackpot && ev.tier === 'jackpot' && ev.wins.some((w) => w.line === 1 && w.amount === 10000), ev.total);
-  let paid = 0;
-  const N = 40000;
-  for (let i = 0; i < N; i++) paid += slots.evaluate(slots.spinGrid(), 100).total;
-  t('Slots: Simulation nahe 96 %', Math.abs(paid / (N * 100) - 0.961) < 0.06, ((paid / (N * 100)) * 100).toFixed(1) + ' %');
+  const sg = [
+    ['clover', 'lemon', 'bell', 'star', 'clover'],
+    ['cherry', 'clover', 'diamond', 'star', 'lemon'],
+    ['lemon', 'bell', 'cherry', 'diamond', 'star'],
+  ];
+  const se = slots.evaluate(fo, sg, 100);
+  t('Slots: 3 Scatter = Freispiele + 2× Einsatz', se.trigger === 3 && se.scatter.amount === 200, `${se.trigger} / ${se.scatter.amount}`);
+  const cg = [
+    ['seven', 'seven', 'seven', 'clover', 'lemon'],
+    ['cherry', 'clover', 'bell', 'star', 'lemon'],
+    ['lemon', 'bell', 'cherry', 'diamond', 'star'],
+  ];
+  const ce = slots.evaluate(fo, cg, 100, 'free', { mult: 3 });
+  t('Freispiele (Fortune): Klee erhöht Multiplikator', ce.multAdd === 2 && ce.mult === 5 && ce.total === 40 * 10 * 5 && !ce.scatter.amount, `×${ce.mult} = ${ce.total}`);
+  const pi = M.pirates;
+  const pg = [
+    ['rq', 'anchor', 'rq', 'skull', 'rq'],
+    ['r10', 'rk', 'compass', 'rj', 'ra'],
+    ['rj', 'ra', 'r10', 'rk', 'compass'],
+  ];
+  const pe = slots.evaluate(pi, pg, 100, 'free', { special: 'rq', mult: 1 });
+  t('Freispiele (Piraten): Spezialsymbol breitet sich aus', pe.expanded && pe.expanded.count === 3 && pe.expanded.amount === 10 * 5 * 10, pe.expanded && pe.expanded.amount);
+  const pe2 = slots.evaluate(pi, pg, 100, 'free', { special: 'skull', mult: 1 });
+  t('Freispiele (Piraten): unter 3 Walzen kein Ausbreiten', pe2.expanded === null);
+  t('Piraten: Schatzkarte ist Wild', slots.lineResult(pi, ['map', 'chest', 'chest', 'r10', 'rj']).symbol === 'chest');
+  const ge = M.gems;
+  const gg = [
+    ['ruby', 'ruby', 'ruby', 'topaz', 'sapphire'],
+    ['topaz', 'ruby', 'emerald', 'amethyst', 'goldbar'],
+    ['amethyst', 'sapphire', 'goldbar', 'emerald', 'topaz'],
+  ];
+  const gw = slots.evaluate(ge, gg, 100).wins.find((w) => w.symbol === 'ruby');
+  t('243 Wege: 3 Walzen × 2 Wege', gw && gw.ways === 2 && gw.count === 3 && gw.amount === 3 * 2 * 10, gw && `${gw.ways} Wege = ${gw.amount}`);
+  const gg2 = [
+    ['ruby', 'crown2', 'crown3', 'topaz', 'sapphire'],
+    ['topaz', 'emerald', 'emerald', 'amethyst', 'goldbar'],
+    ['amethyst', 'sapphire', 'goldbar', 'emerald', 'topaz'],
+  ];
+  const gw2 = slots.evaluate(ge, gg2, 100, 'free', { mult: 1 }).wins.find((w) => w.symbol === 'ruby');
+  t('Freispiele (Juwelen): Kronen ×2 und ×3 multiplizieren', gw2 && gw2.ways === 6 && gw2.amount === 3 * 6 * 10, gw2 && `${gw2.ways} = ${gw2.amount}`);
+  const ne = M.neon;
+  const ng = [['coin5', 'bell', 'coin1'], ['seven', 'seven', 'seven'], ['lemon', 'coin2', 'cherry']];
+  const nr = slots.evaluate(ne, ng, 100, 'free', { mult: 1 });
+  t('Freispiele (Neon): Münzen + Linien ×2', nr.coinTotal === 800 && nr.lineTotal === 150 * 20 * 2, `${nr.coinTotal} + ${nr.lineTotal}`);
+  t('Neon: 2 Kirschen von links zahlen', slots.lineResult(ne, ['cherry', 'cherry', 'bell']).mult === 1);
+  // Schnelle Bewertung = Auswertung mit Details (Grundlage der exakten Quote)
+  let same = true;
+  for (const id of slots.MACHINE_ORDER) {
+    const m = M[id];
+    for (const mode of ['base', 'free']) {
+      for (let i = 0; i < 1500; i++) {
+        const g = slots.spin(m, mode);
+        const fs = { mult: 1, special: m.specials ? m.specials[i % m.specials.length] : null };
+        const full = slots.evaluate(m, g, 1000, mode, fs);
+        const s = slots.score(m, g, mode);
+        const exp = m.specials && mode === 'free' ? slots.expandCore(m, g, fs.special) / m.lines.length : 0;
+        if (Math.abs(full.total / 1000 - s.w - exp) > 1e-9 && !(m.feature.type === 'collect' && mode === 'free')) same = false;
+        if (m.feature.type === 'collect' && mode === 'free' && Math.abs(full.total / 1000 - s.w * (1 + s.c)) > 1e-9) same = false;
+      }
+    }
+  }
+  t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
+  t('Slots: Upgrade-Rad 2/4/8 von 8 Feldern', [3, 4, 5].map((k) => slots.upgradeWheel(fo, k).filter((x) => x === 20).length).join() === '2,4,8');
+  const ufs = slots.startFeature(fo, 3, 100);
+  const idx20 = slots.upgradeWheel(fo, 3).indexOf(20);
+  slots.rollUpgrade(fo, ufs, () => idx20);
+  t('Slots: Upgrade bringt 20 Freispiele', ufs.total === 20 && ufs.upgraded);
+  t('Slots: erwartete Spins ohne Nachschlag', Math.abs(slots.expectedSpins([[10, 0.75], [20, 0.25]], 0, 10) - 12.5) < 1e-9);
+  let maxSc = 0;
+  for (const id of slots.MACHINE_ORDER) for (const mode of ['base', 'free']) for (const s of slots.strips(M[id], mode)) {
+    for (let i = 0; i < s.length; i++) { let n = 0; for (let r = 0; r < M[id].rows; r++) if (s[(i + r) % s.length] === M[id].scatter) n++; maxSc = Math.max(maxSc, n); }
+  }
+  t('Slots: höchstens ein Scatter pro Walzenfenster', maxSc === 1);
+  const nx = slots.exactStats(ne);
+  t('Neon 777: eingetragene Quote = exakte Quote', Math.abs(nx.rtp - ne.rtp) < 0.00005, (nx.rtp * 100).toFixed(3) + ' %');
+  let trig = 0;
+  const TN = 60000;
+  for (let i = 0; i < TN; i++) if (slots.evaluate(fo, slots.spin(fo), 100).trigger) trig++;
+  t('Fortune: Freispiel-Chance wie berechnet', Math.abs(trig / TN - slots.triggerChance(fo)) < 0.0025, `${(trig / TN * 100).toFixed(2)} % / ${(slots.triggerChance(fo) * 100).toFixed(2)} %`);
+
+  // ---------- Risiko
+  let red = 0; let suit = 0; let up1 = 0; let up2 = 0;
+  const GN = 40000;
+  for (let i = 0; i < GN; i++) {
+    if (gm.guessCard('red').win) red++;
+    if (gm.guessCard('♣').win) suit++;
+    if (gm.climb(1).win) up1++;
+    if (gm.climb(2).win) up2++;
+  }
+  t('Risiko: Rot trifft in 50 %', Math.abs(red / GN - 0.5) < 0.012, (red / GN * 100).toFixed(1) + ' %');
+  t('Risiko: Farbe trifft in 25 %', Math.abs(suit / GN - 0.25) < 0.012, (suit / GN * 100).toFixed(1) + ' %');
+  t('Risiko: Leiter 1 Stufe 50 %, 2 Stufen 25 %', Math.abs(up1 / GN - 0.5) < 0.012 && Math.abs(up2 / GN - 0.25) < 0.012, `${(up1 / GN * 100).toFixed(1)} / ${(up2 / GN * 100).toFixed(1)} %`);
+  const allCards = new Set();
+  for (let i = 0; i < 5000; i++) { const c = gm.drawCard(); allCards.add(c.r + c.s); }
+  t('Risiko: alle 52 Karten kommen vor', allCards.size === 52, String(allCards.size));
+  t('Risiko: Obergrenze 64×', gm.canRaise(3200, 100, 2) && !gm.canRaise(6400, 100, 2) && !gm.canRaise(3200, 100, 4));
 
   // ---------- Blackjack
   t('BJ: A+K = 21 soft', bj.handValue(C('A♠ K♥')).total === 21);

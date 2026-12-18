@@ -99,3 +99,56 @@ export function transferLink() {
   const S = st.player();
   return `${location.origin}${location.pathname}#/uebertragen/${S.id}.${S.token}`;
 }
+
+// ---------------------------------------------------------------- Freunde & Duelle
+
+/** Anfrage an den Server; mit auth als angemeldeter Spieler (X-Player + X-Token). */
+async function call(path, { method = 'GET', body, auth = true } = {}) {
+  const S = st.player();
+  const headers = {};
+  if (body) headers['Content-Type'] = 'application/json';
+  if (auth) { headers['X-Player'] = S.id; headers['X-Token'] = S.token; }
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(url(path), { method, headers, body: body ? JSON.stringify(body) : undefined, signal: ctrl.signal, cache: 'no-store' });
+    let data = null;
+    try { data = await res.json(); } catch { /* leer */ }
+    if (!res.ok) {
+      const e = new Error((data && data.error) || String(res.status));
+      e.status = res.status;
+      throw e;
+    }
+    return data || {};
+  } finally {
+    clearTimeout(t);
+  }
+}
+
+/** Öffentliche Daten der Freunde (fällt auf die Rangliste zurück, falls der Server das noch nicht kann). */
+export async function fetchFriends(ids) {
+  if (!ids.length) return [];
+  try {
+    const data = await call(`/friends?ids=${ids.map(encodeURIComponent).join(',')}`, { auth: false });
+    return data.players || [];
+  } catch (e) {
+    if (e.status !== 404) throw e;
+    const all = await fetchBoard();
+    return all.filter((p) => ids.includes(p.id));
+  }
+}
+
+export async function fetchDuels() {
+  const data = await call('/duels');
+  return data.duels || [];
+}
+
+export async function createDuel(duel) {
+  await push();
+  return call('/duel', { method: 'POST', body: duel });
+}
+
+export async function answerDuel(id, body) {
+  await push();
+  return call(`/duel/${encodeURIComponent(id)}`, { method: 'PUT', body });
+}

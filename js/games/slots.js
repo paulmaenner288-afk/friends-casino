@@ -1,52 +1,107 @@
-// Spielautomat „Friends Fortune“: drehende Walzen, Gewinnlinien, Auto-Spin.
+// Spielautomaten: Automaten-Halle und die einzelnen Automaten mit Freispielen,
+// Upgrade-Rad, Spezialfunktionen und Risiko nach jedem Gewinn.
 
 import { el, fmt, sleep, calm } from '../util.js';
 import { randInt } from '../rng.js';
 import * as st from '../state.js';
 import { sfx } from '../audio.js';
 import { symSvg } from '../symbols.js';
-import { betSelector, gameHeader, chipIcon } from '../ui.js';
-import { countUp, bigWin, confetti, toast } from '../fx.js';
+import { betSelector, gameHeader, chipIcon, modal } from '../ui.js';
+import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
-import { SYMBOLS, SYMBOL_NAMES, PAYTABLE, LINES, LINE_COLORS, BETS, spinGrid, evaluate } from './slots-logic.js';
+import { offerBar, openGamble } from '../gamble.js';
+import * as L from './slots-logic.js';
 
-const BET_KEY = 'friendsCasino.slotsBet';
-const randomSym = () => SYMBOLS[randInt(SYMBOLS.length)];
+const { MACHINES, MACHINE_ORDER, SYMBOL_NAMES, LINE_COLORS, BETS, UPGRADE_SEGMENTS } = L;
+const NS = 'http://www.w3.org/2000/svg';
+const betKey = (id) => `friendsCasino.slotsBet.${id}`;
+const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
+const symName = (s) => SYMBOL_NAMES[s] || s;
+const inlineSym = (s) => el('span.inline-sym', { html: symSvg(s) });
 
-export function mount(root) {
-  let bet = Number(localStorage.getItem(BET_KEY)) || 100;
+export function mount(root, rest = []) {
+  const m = MACHINES[rest[0]];
+  if (!m) return mountHall(root);
+  return mountMachine(root, m);
+}
+
+// ---------------------------------------------------------------- Automaten-Halle
+
+function mountHall(root) {
+  const cards = MACHINE_ORDER.map((id) => {
+    const m = MACHINES[id];
+    const top = Object.keys(m.pays).slice(-2).reverse();
+    const every = Math.round(1 / L.triggerChance(m));
+    return el(`a.mcard.mcard--${id}`, { href: `#/slots/${id}` },
+      el('div.mcard__art', [top[1], m.scatter, top[0]].map((s, i) => el(`span.mcard__sym${i === 1 ? '.is-mid' : ''}`, { html: symSvg(s) }))),
+      el('div.mcard__body',
+        el('span.mcard__kind', m.kind),
+        el('h2.mcard__name', m.name),
+        el('p.mcard__tag', m.tag),
+        el('p.mcard__feature', inlineSym(m.scatter), el('span', `3× ${symName(m.scatter)} = ${m.feature.spins} Freispiele`)),
+        el('p.mcard__fname', `✦ ${m.feature.name}`),
+        el('div.mcard__foot',
+          el('span.mcard__meta', `Quote ${pct(m.rtp)} · Bonus ≈ alle ${every} Spins`),
+          el('span.btn.btn--sm.btn--pink', 'Spielen ›'))));
+  });
+  root.append(
+    gameHeader('Spielautomaten', `${MACHINE_ORDER.length} Automaten · Freispiele · Risiko`),
+    el('div.mhall', cards),
+    el('p.mhall__hint', '3 Scatter-Symbole bringen überall 10 Freispiele – mit Glück dreht das Upgrade-Rad sie auf 20. Jeden Gewinn kannst du danach riskieren: Rot/Schwarz oder Risikoleiter.'));
+}
+
+// ---------------------------------------------------------------- Ein Automat
+
+/**
+ * Automat aufbauen. opts.duel: { id, bet, spins, name, onDone(score) } – Duell-Modus mit
+ * festem Einsatz und fester Spin-Zahl (ohne Risiko).
+ */
+export function mountMachine(root, m, opts = {}) {
+  const duel = opts.duel || null;
+  const F = m.feature;
+  let bet = duel ? duel.bet : Number(localStorage.getItem(betKey(m.id))) || 100;
   if (!BETS.includes(bet)) bet = 100;
-  let grid = spinGrid();
+  let grid = L.spin(m);
   let spinning = false;
   let pending = null;
   let auto = 0;
   let cycleTimer = null;
   let alive = true;
+  let fs = null;
+  let offer = null;
+  let featureDlg = null;
+  let duelLeft = duel ? duel.spins : 0;
+  let duelScore = 0;
+  let duelDone = false;
+
+  const baseSyms = L.symbolsOf(m, 'base');
+  const freeSyms = L.symbolsOf(m, 'free');
+  const randomSym = (mode) => { const list = mode === 'free' ? freeSyms : baseSyms; return list[randInt(list.length)]; };
 
   // ---------- Aufbau
   const reels = [];
-  const reelBox = el('div.reels');
-  for (let r = 0; r < 5; r++) {
+  const reelBox = el('div.reels', { style: { '--reels': m.reels } });
+  for (let r = 0; r < m.reels; r++) {
     const strip = el('div.strip');
     const reel = el('div.reel', strip);
     reels.push({ reel, strip });
     reelBox.append(reel);
   }
-  const paylines = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const paylines = document.createElementNS(NS, 'svg');
   paylines.setAttribute('class', 'paylines');
-  paylines.setAttribute('viewBox', '0 0 500 300');
+  paylines.setAttribute('viewBox', `0 0 ${m.reels * 100} 300`);
   paylines.setAttribute('preserveAspectRatio', 'none');
 
-  const tagCol = (side) => el(`div.line-tags.line-tags--${side}`, LINES.map((rows, i) => {
-    const row = side === 'l' ? rows[0] : rows[4];
-    const sameRow = LINES.map((r, j) => [r, j]).filter(([r]) => (side === 'l' ? r[0] : r[4]) === row).map(([, j]) => j);
+  const tagCol = (side) => el(`div.line-tags.line-tags--${side}`, m.lines.map((rows, i) => {
+    const edge = (r) => (side === 'l' ? r[0] : r[r.length - 1]);
+    const sameRow = m.lines.map((r, j) => [r, j]).filter(([r]) => edge(r) === edge(rows)).map(([, j]) => j);
     const k = sameRow.indexOf(i);
-    const top = ((row + (k + 1) / (sameRow.length + 1)) / 3) * 100;
+    const top = ((edge(rows) + (k + 1) / (sameRow.length + 1)) / 3) * 100;
     return el('button.line-tag', {
       type: 'button', style: { top: `${top}%`, '--lc': LINE_COLORS[i] }, 'aria-label': `Linie ${i + 1} zeigen`,
-      onmouseenter: () => !spinning && showLines([i], true), onfocus: () => !spinning && showLines([i], true),
-      onmouseleave: () => !spinning && clearLines(), onblur: () => !spinning && clearLines(),
-      onclick: () => !spinning && showLines([i], true),
+      onmouseenter: () => !spinning && !fs && showLines([i], true), onfocus: () => !spinning && !fs && showLines([i], true),
+      onmouseleave: () => !spinning && !fs && clearLines(), onblur: () => !spinning && !fs && clearLines(),
+      onclick: () => !spinning && !fs && showLines([i], true),
     }, String(i + 1));
   }));
 
@@ -54,49 +109,112 @@ export function mount(root) {
   const msg = el('div.machine__msg', { 'aria-live': 'polite' }, 'Viel Glück!');
   const spinBtn = el('button.spin-btn', { type: 'button', 'aria-label': 'Drehen' }, el('span', 'SPIN'));
   const autoBtn = el('button.btn.btn--ghost.btn--sm.auto-btn', { type: 'button', 'aria-pressed': 'false' }, 'AUTO ×10');
-  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem(BET_KEY, v); paintPaytable(); paintAfford(); }, 'Einsatz');
+  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem(betKey(m.id), v); paintPaytable(); paintAfford(); }, 'Einsatz');
   const lineBetInfo = el('small.muted');
   const hint = el('div');
+  const offerSlot = el('div.offer-slot');
   const payBody = el('div.paytable__grid');
 
-  const machine = el('div.machine',
+  const fsCount = el('b', '0');
+  const fsTotal = el('span', '0');
+  const fsExtra = el('div.fs-banner__extra');
+  const fsWon = el('b', '0');
+  const fsBanner = el('div.fs-banner', { 'aria-live': 'polite' },
+    el('div.fs-banner__count', el('small', 'FREISPIELE'), el('span', fsCount, ' / ', fsTotal)),
+    fsExtra,
+    el('div.fs-banner__won', el('small', 'BONUS-GEWINN'), el('span', chipIcon(), fsWon)));
+
+  const duelBar = duel ? el('div.duel-bar', { 'aria-live': 'polite' }) : null;
+
+  const machine = el(`div.machine.machine--${m.id}${m.ways ? '.machine--ways' : ''}`,
     el('div.machine__top',
       el('div.bulbs', Array.from({ length: 22 }, (_, i) => el('i', { style: { animationDelay: `${(i % 2) * 0.35}s` } }))),
-      el('div.machine__title', el('span', 'FRIENDS'), el('b', 'FORTUNE')),
-      el('div.machine__jackpot', '★ JACKPOT: 5× ', el('span.inline-sym', { html: symSvg('seven') }), ' ★')),
-    el('div.machine__window', tagCol('l'), el('div.reels-wrap', reelBox, paylines), tagCol('r')),
-    el('div.machine__display',
-      el('div.lcd', el('small', 'GEWINN'), winNum),
-      msg),
+      el('div.machine__title', el('span', m.title[0]), el('b', m.title[1])),
+      el('div.machine__jackpot', '★ 3× ', inlineSym(m.scatter), ` = ${F.spins} FREISPIELE ★`)),
+    fsBanner,
+    el(`div.machine__window${m.ways ? '.machine__window--ways' : ''}`,
+      m.ways ? null : tagCol('l'),
+      el('div.reels-wrap', reelBox, paylines, m.ways ? el('div.ways-tag', '243 WEGE') : null),
+      m.ways ? null : tagCol('r')),
+    el('div.machine__display', el('div.lcd', el('small', 'GEWINN'), winNum), msg),
+    duelBar,
+    offerSlot,
     el('div.machine__controls',
-      el('div.control-group', el('span.control-label', 'Einsatz'), betSel, lineBetInfo),
+      duel
+        ? el('div.control-group', el('span.control-label', 'Duell-Einsatz'), el('b.duel-bet', chipIcon(), fmt(bet)))
+        : el('div.control-group', el('span.control-label', 'Einsatz'), betSel, lineBetInfo),
       el('div.control-group.control-group--spin', spinBtn, autoBtn)),
     hint);
 
-  const paytable = el('details.paytable',
-    el('summary', '📋 Gewinntabelle & Linien'),
-    el('p.muted', 'Gewinne zählen auf den 10 Linien von links nach rechts (ab 3 gleichen). Das Wild ersetzt jedes Symbol. Pro Linie zählt der höchste Gewinn. Auszahlungsquote: 96,1 %.'),
-    payBody,
-    el('div.lines-mini', LINES.map((rows, i) => el('div.line-mini', { style: { '--lc': LINE_COLORS[i] } },
-      el('b', String(i + 1)),
-      el('div.line-mini__grid', [0, 1, 2].map((row) => [0, 1, 2, 3, 4].map((reel) => el(`i${rows[reel] === row ? '.on' : ''}`))))))));
+  const paytable = el('details.paytable', el('summary', '📋 Gewinntabelle, Freispiele & Regeln'), payBody);
+  const sub = `${m.name} · ${m.tag}`;
+  root.append(gameHeader(duel ? 'Duell' : m.name, duel ? `${m.name} gegen ${duel.name}` : sub, el('a.btn.btn--ghost.btn--sm.hall-link', { href: '#/slots' }, '🎰 Alle Automaten')), machine, paytable);
 
-  root.append(gameHeader('Slots', 'Friends Fortune · 5 Walzen · 10 Linien'), machine, paytable);
-
+  // ---------- Gewinntabelle
   function paintPaytable() {
-    const lb = bet / LINES.length;
-    lineBetInfo.textContent = `${fmt(lb)} pro Linie`;
-    payBody.replaceChildren(...[...SYMBOLS].reverse().map((s) => el('div.pay-row',
+    const lineBet = m.ways ? bet / m.coins : bet / m.lines.length;
+    lineBetInfo.textContent = m.ways ? `${fmt(lineBet)} pro Weg` : `${fmt(lineBet)} pro Linie`;
+    const counts = [...new Set(Object.values(m.pays).flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
+    const rows = Object.keys(m.pays).reverse().map((s) => el('div.pay-row', { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(s) }),
-      el('span.pay-row__name', SYMBOL_NAMES[s]),
-      ...[5, 4, 3].map((n) => el('span.pay-row__val', el('small', `${n}×`), fmt(PAYTABLE[s][n] * lb))))));
+      el('span.pay-row__name', symName(s)),
+      ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
+    const wilds = Object.keys(m.wilds);
+    const scatterRow = el('div.pay-row.pay-row--scatter', { style: { '--cols': counts.length } },
+      el('span.pay-row__sym', { html: symSvg(m.scatter) }),
+      el('span.pay-row__name', `${symName(m.scatter)} (Scatter)`),
+      ...counts.map((n) => el('span.pay-row__val', m.scatterPays[n] ? [el('small', `${n}×`), fmt(m.scatterPays[n] * bet)] : '')));
+    const segs = Object.entries(F.upgrade).map(([k, v]) => `${k} Scatter: ${v} von ${UPGRADE_SEGMENTS} Feldern${v === UPGRADE_SEGMENTS ? ' (garantiert)' : ` (${Math.round((v / UPGRADE_SEGMENTS) * 100)} %)`}`).join(' · ');
+    const rules = [
+      m.ways
+        ? 'Gewinne zählen auf 243 Wegen: gleiche Symbole auf benachbarten Walzen ab Walze 1, egal in welcher Reihe. Gewinn = Wert × Anzahl der Wege.'
+        : `Gewinne zählen auf den ${m.lines.length} Linien von links nach rechts. Pro Linie zählt der höchste Gewinn.`,
+      wilds.length ? `${wilds.map(symName).filter((x, i, a) => a.indexOf(x) === i).join(' / ')} ersetzt jedes Symbol außer dem Scatter${m.wildReels ? ' (nur auf Walze 2–4)' : ''}.` : 'Ohne Wild – dafür mit Münzen in den Freispielen.',
+      `${symName(m.scatter)} zählt überall (Scatter, Gewinn × Gesamteinsatz). Ab 3 Stück: ${F.spins} Freispiele mit dem Einsatz, der sie ausgelöst hat.`,
+      `Upgrade-Rad: Chance auf ${F.spins * 2} statt ${F.spins} Freispiele – ${segs}.`,
+      `${F.name}: ${F.text}`,
+      m.specials ? `Mögliche Spezialsymbole: ${m.specials.map(symName).join(', ')} (jedes gleich wahrscheinlich).` : null,
+      `Jeden Gewinn kannst du danach riskieren (Rot/Schwarz oder Risikoleiter, faire 50 %).`,
+      `Auszahlungsquote exakt ${pct(m.rtp)} (inkl. Freispiele) – nachgerechnet über jede mögliche Walzenstellung. Freispiele im Schnitt alle ${Math.round(1 / L.triggerChance(m))} Spins.`,
+    ].filter(Boolean);
+    payBody.replaceChildren(
+      el('ul.paytable__rules', rules.map((r) => el('li', r))),
+      ...rows,
+      scatterRow,
+      m.coinValues ? el('div.pay-coins', el('b', 'Münzen (nur Freispiele): '), ...Object.entries(m.coinValues).map(([c, v]) => el('span.pay-coin', inlineSym(c), fmt(v * bet)))) : null,
+      m.ways ? null : el('div.lines-mini', m.lines.map((rows, i) => el('div.line-mini', { style: { '--lc': LINE_COLORS[i], '--reels': m.reels } },
+        el('b', String(i + 1)),
+        el('div.line-mini__grid', [0, 1, 2].map((row) => rows.map((rr) => el(`i${rr === row ? '.on' : ''}`))))))));
   }
 
   function paintAfford() {
     const ok = st.chips() >= bet;
-    spinBtn.disabled = spinning || !ok;
-    hint.replaceChildren(ok ? '' : brokeHint());
+    const duelOver = duel && (duelLeft <= 0 || duelDone);
+    spinBtn.disabled = spinning || !!fs || !ok || duelOver;
+    autoBtn.disabled = !!fs || duelOver;
+    spinBtn.firstChild.textContent = fs ? 'FREE' : 'SPIN';
+    hint.replaceChildren(ok || fs || duelOver ? '' : brokeHint());
+    if (duelBar) {
+      duelBar.replaceChildren(
+        el('span', '⚔️ Duell gegen ', el('b', duel.name)),
+        el('span', `Spins: ${duel.spins - duelLeft} / ${duel.spins}`),
+        el('span', 'Gewonnen: ', el('b', fmt(duelScore))));
+    }
   }
+
+  function paintFs() {
+    machine.classList.toggle('is-feature', !!fs);
+    if (!fs) return;
+    fsCount.textContent = String(Math.min(fs.played + (spinning ? 0 : 0), fs.total));
+    fsTotal.textContent = String(fs.total);
+    fsWon.textContent = fmt(fs.won);
+    if (F.type === 'collect') fsExtra.replaceChildren(el('small', 'MULTIPLIKATOR'), el('b.fs-mult', `×${fs.mult}`));
+    else if (F.type === 'expand') fsExtra.replaceChildren(el('small', 'SPEZIALSYMBOL'), fs.special ? inlineSym(fs.special) : el('b', '?'));
+    else if (F.type === 'wildmult') fsExtra.replaceChildren(el('small', 'KRONEN'), inlineSym('crown2'), inlineSym('crown3'));
+    else fsExtra.replaceChildren(el('small', 'MÜNZEN · LINIEN ×2'), inlineSym('coin5'));
+  }
+
+  const cell = (s) => el('div.cell', { 'data-sym': s, html: symSvg(s) });
 
   function renderGrid() {
     reels.forEach(({ strip }, r) => {
@@ -106,8 +224,6 @@ export function mount(root) {
     });
   }
 
-  const cell = (s) => el('div.cell', { html: symSvg(s) });
-
   // ---------- Linien zeigen
   function clearLines() {
     paylines.replaceChildren();
@@ -115,40 +231,99 @@ export function mount(root) {
     reelBox.classList.remove('has-win');
   }
 
+  function markCells(cells) {
+    for (const [row, reel] of cells) reels[reel].strip.children[row]?.classList.add('is-win');
+    if (cells.length) reelBox.classList.add('has-win');
+  }
+
   function showLines(idxs, preview = false, wins = []) {
     clearLines();
-    const NS = 'http://www.w3.org/2000/svg';
     for (const i of idxs) {
-      const pts = LINES[i].map((row, reel) => `${reel * 100 + 50},${row * 100 + 50}`).join(' ');
+      const pts = m.lines[i].map((row, reel) => `${reel * 100 + 50},${row * 100 + 50}`).join(' ');
       const pl = document.createElementNS(NS, 'polyline');
       pl.setAttribute('points', pts);
       pl.setAttribute('class', `payline${preview ? ' payline--preview' : ''}`);
       pl.style.setProperty('--lc', LINE_COLORS[i]);
       paylines.append(pl);
     }
-    for (const w of wins) {
-      for (const [row, reel] of w.cells) reels[reel].strip.children[row]?.classList.add('is-win');
-    }
-    if (wins.length) reelBox.classList.add('has-win');
+    for (const w of wins) markCells(w.cells);
   }
 
-  function cycleWins(res) {
+  const winText = (w) => (w.line !== undefined
+    ? [`Linie ${w.line + 1}: ${w.count}× `, inlineSym(w.symbol), ` = ${fmt(w.amount)}`]
+    : [inlineSym(w.symbol), ` ${w.count} Walzen × ${w.ways} ${w.ways === 1 ? 'Weg' : 'Wege'} = ${fmt(w.amount)}`]);
+
+  function showWins(res, cycle = true) {
     clearInterval(cycleTimer);
-    if (!res.wins.length) return;
-    showLines(res.wins.map((w) => w.line), false, res.wins);
+    const lineIdx = res.wins.filter((w) => w.line !== undefined).map((w) => w.line);
+    showLines(lineIdx, false, res.wins);
+    if (res.scatter.amount) markCells(res.scatter.cells);
+    if (!cycle || res.wins.length < 1) return;
     let k = -1;
     cycleTimer = setInterval(() => {
-      if (spinning || !alive) return;
+      if (spinning || !alive || fs) return;
       k = (k + 1) % res.wins.length;
       const w = res.wins[k];
-      showLines([w.line], false, [w]);
-      msg.replaceChildren(`Linie ${w.line + 1}: ${w.count}× `, el('span.inline-sym', { html: symSvg(w.symbol) }), ` = ${fmt(w.amount)}`);
+      showLines(w.line !== undefined ? [w.line] : [], false, [w]);
+      msg.replaceChildren(...winText(w));
     }, 1600);
   }
 
-  // ---------- Drehen
+  // ---------- Walzen-Animation
+  function animateReels(next, mode) {
+    const fast = calm();
+    const quick = mode === 'free';
+    let seen = 0;
+    const teaseFrom = [];
+    for (let r = 0; r < m.reels; r++) {
+      teaseFrom[r] = seen >= 2;
+      for (let row = 0; row < m.rows; row++) if (next[row][r] === m.scatter) seen++;
+    }
+    const top = m.jackpot[0][0];
+    const lineTease = !m.ways && m.reels === 5 && m.lines.some((rows) => [0, 1, 2].every((reel) => {
+      const s = next[rows[reel]][reel];
+      return s === top || L.isWild(m, s);
+    }));
+    const ticker = setInterval(() => sfx.reelTick(), 70);
+    const stops = reels.map(({ reel, strip }, r) => new Promise((resolve) => {
+      const tease = (teaseFrom[r] || (lineTease && r >= 3)) && !fast;
+      const extra = tease ? 10 + 4 * r : 0;
+      const K = fast ? 4 : (quick ? 8 : 14) + r * (quick ? 3 : 5) + extra;
+      const cur = [0, 1, 2].map((row) => grid[row][r]);
+      const fin = [0, 1, 2].map((row) => next[row][r]);
+      const syms = [randomSym(mode), ...fin, ...Array.from({ length: K }, () => randomSym(mode)), ...cur];
+      const N = syms.length;
+      strip.style.transition = 'none';
+      strip.replaceChildren(...syms.map(cell));
+      strip.style.transform = `translateY(-${((N - 3) / N) * 100}%)`;
+      void strip.offsetHeight;
+      const dur = fast ? 300 : (quick ? 520 : 850) + r * (quick ? 170 : 260) + (tease ? 650 + 120 * r : 0);
+      if (tease) reel.classList.add('is-tease');
+      strip.classList.add('is-spinning');
+      strip.style.transition = `transform ${dur}ms cubic-bezier(.12,.62,.28,1.06)`;
+      strip.style.transform = `translateY(-${(1 / N) * 100}%)`;
+      setTimeout(() => strip.classList.remove('is-spinning'), dur * 0.8);
+      setTimeout(() => {
+        sfx.reelStop(r);
+        reel.classList.remove('is-tease');
+        strip.style.transition = 'none';
+        strip.style.transform = 'translateY(0)';
+        strip.replaceChildren(...fin.map(cell));
+        if (fin.includes(m.scatter)) {
+          strip.querySelectorAll(`[data-sym="${m.scatter}"]`).forEach((c) => c.classList.add('is-scatter'));
+          sfx.coinLand();
+        }
+        resolve();
+      }, dur + 30);
+    }));
+    return Promise.all(stops).then(() => clearInterval(ticker));
+  }
+
+  // ---------- Drehen (Grundspiel)
   async function spin() {
-    if (spinning) return;
+    if (spinning || fs || !alive) return;
+    if (duel && (duelLeft <= 0 || duelDone)) return;
+    dismissOffer();
     if (!st.take(bet)) {
       sfx.error();
       toast('Nicht genug Chips für diesen Einsatz.', 'warn');
@@ -165,47 +340,36 @@ export function mount(root) {
     msg.textContent = auto ? `Auto-Spin … noch ${auto - 1}` : 'Die Walzen drehen …';
     sfx.spinStart();
 
-    const next = spinGrid();
-    const res = evaluate(next, bet);
+    const next = L.spin(m);
+    const res = L.evaluate(m, next, bet);
     if (res.total > 0) st.give(res.total, { hold: true });
     pending = { res, bet };
+    let feat = null;
+    if (res.trigger) {
+      // Sofort merken: auch wer jetzt die Seite verlässt, bekommt seine Freispiele.
+      feat = L.startFeature(m, res.trigger, bet);
+      if (duel) feat.duel = duel.id;
+      st.setFeature(feat);
+      st.bump('freeSpins');
+    }
+    if (duel) { duelLeft--; duelScore += res.total; }
 
-    // Spannung: liegen auf den ersten drei Walzen schon 7er/Wild in Reihe?
-    const tease = LINES.some((rows) => [0, 1, 2].every((reel) => ['seven', 'wild'].includes(next[rows[reel]][reel])));
-    const fast = calm();
-    const ticker = setInterval(() => sfx.reelTick(), 70);
-    const stops = reels.map(({ reel, strip }, r) => new Promise((resolve) => {
-      const K = fast ? 4 : 14 + r * 5 + (tease && r >= 3 ? 10 * (r - 2) : 0);
-      const cur = [0, 1, 2].map((row) => grid[row][r]);
-      const fin = [0, 1, 2].map((row) => next[row][r]);
-      const syms = [randomSym(), ...fin, ...Array.from({ length: K }, randomSym), ...cur];
-      const N = syms.length;
-      strip.style.transition = 'none';
-      strip.replaceChildren(...syms.map(cell));
-      strip.style.transform = `translateY(-${((N - 3) / N) * 100}%)`;
-      void strip.offsetHeight;
-      const dur = fast ? 300 : 850 + r * 260 + (tease && r >= 3 ? 700 * (r - 2) : 0);
-      if (tease && r >= 3) reel.classList.add('is-tease');
-      strip.classList.add('is-spinning');
-      strip.style.transition = `transform ${dur}ms cubic-bezier(.12,.62,.28,1.06)`;
-      strip.style.transform = `translateY(-${(1 / N) * 100}%)`;
-      setTimeout(() => strip.classList.remove('is-spinning'), dur * 0.8);
-      setTimeout(() => {
-        sfx.reelStop(r);
-        reel.classList.remove('is-tease');
-        strip.style.transition = 'none';
-        strip.style.transform = 'translateY(0)';
-        strip.replaceChildren(...fin.map(cell));
-        resolve();
-      }, dur + 30);
-    }));
-    await Promise.all(stops);
-    clearInterval(ticker);
+    await animateReels(next, 'base');
     grid = next;
+    if (!alive) return;
     await present(res);
     spinning = false;
     paintAfford();
-    if (auto > 0 && alive) {
+    if (feat && alive) {
+      stopAuto();
+      await runFeature(feat);
+      if (!alive) return;
+    }
+    paintAfford();
+    if (duel) {
+      if (duelLeft <= 0) { stopAuto(); await finishDuel(); return; }
+    } else if (res.total > 0 && !feat && auto <= 1) showOffer(res.total);
+    if (auto > 0) {
       auto--;
       autoBtn.textContent = auto > 0 ? `STOP (${auto})` : 'AUTO ×10';
       autoBtn.setAttribute('aria-pressed', String(auto > 0));
@@ -221,8 +385,11 @@ export function mount(root) {
     if (res.total > 0) {
       machine.classList.add('is-winning');
       if (res.jackpot) machine.classList.add('is-jackpot');
-      cycleWins(res);
-      msg.textContent = res.wins.length === 1 ? '1 Gewinnlinie!' : `${res.wins.length} Gewinnlinien!`;
+      showWins(res);
+      const parts = [];
+      if (res.wins.length) parts.push(res.wins.length === 1 ? (m.ways ? '1 Gewinn' : '1 Gewinnlinie') : `${res.wins.length} ${m.ways ? 'Gewinne' : 'Gewinnlinien'}`);
+      if (res.scatter.amount) parts.push(`${res.scatter.count}× ${symName(m.scatter)}: ${fmt(res.scatter.amount)}`);
+      msg.textContent = `${parts.join(' · ')}!`;
       if (res.tier === 'big' || res.tier === 'mega' || res.tier === 'jackpot') {
         countUp(winNum, 0, res.total, 1500);
         await bigWin(res.tier, res.total);
@@ -231,7 +398,7 @@ export function mount(root) {
         if (res.total >= bet * 3) confetti(60, innerWidth / 2, innerHeight * 0.45);
         await countUp(winNum, 0, res.total, Math.min(1200, 300 + res.total));
       }
-    } else {
+    } else if (!res.trigger) {
       msg.textContent = ['Knapp daneben!', 'Nächstes Mal!', 'Weiter geht’s!', 'Noch mal?'][randInt(4)];
     }
     finalize();
@@ -246,7 +413,318 @@ export function mount(root) {
       jackpots: res.jackpot ? 1 : 0,
       bigWins: res.tier === 'big' ? 1 : 0,
       megaWins: res.tier === 'mega' || res.tier === 'jackpot' ? 1 : 0,
+    }, { machine: m.id });
+  }
+
+  // ---------- Freispiele
+  async function runFeature(feat) {
+    fs = feat;
+    paintFs();
+    paintAfford();
+    clearInterval(cycleTimer);
+    clearLines();
+    markCells(scatterCellsOf(grid));
+    msg.replaceChildren(`${fs.scatters}× `, inlineSym(m.scatter), ' – FREISPIELE!');
+    sfx.bigWin();
+    confetti(140);
+    await sleep(calm() ? 300 : 1300);
+    if (!alive) return;
+    if (!fs.upgradeDone) await upgradeDialog();
+    if (!alive) return;
+    if (F.type === 'expand' && !fs.special) await specialDialog();
+    if (!alive) return;
+    clearLines();
+    paintFs();
+    while (alive && L.featureLeft(fs) > 0) {
+      await sleep(calm() ? 150 : 700);
+      if (!alive) return;
+      const multBefore = fs.mult;
+      const { grid: g, res } = L.playFreeSpin(m, fs);
+      if (res.total) st.give(res.total, { hold: true });
+      st.setFeature(fs);
+      spinning = true;
+      clearInterval(cycleTimer);
+      clearLines();
+      winNum.textContent = '0';
+      msg.textContent = `Freispiel ${fs.played} von ${fs.total} …`;
+      fsCount.textContent = String(fs.played);
+      sfx.spinStart();
+      await animateReels(g, 'free');
+      spinning = false;
+      if (!alive) return;
+      grid = g;
+      await presentFree(res, multBefore);
+      if (!alive) return;
+      if (res.total) st.release(res.total);
+      paintFs();
+    }
+    if (!alive) return;
+    await endFeature();
+  }
+
+  const scatterCellsOf = (g) => {
+    const out = [];
+    for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (g[row][r] === m.scatter) out.push([row, r]);
+    return out;
+  };
+  const cellEl = ([row, reel]) => reels[reel].strip.children[row];
+
+  async function presentFree(res, multBefore) {
+    if (F.type === 'collect' && res.multAdd) {
+      markCells(res.scatter.cells);
+      res.scatter.cells.forEach((c) => floatText(cellEl(c), '+1×', 'win'));
+      sfx.coin();
+      fsExtra.classList.remove('is-pop');
+      void fsExtra.offsetWidth;
+      fsExtra.classList.add('is-pop');
+      fsExtra.querySelector('.fs-mult').textContent = `×${multBefore + res.multAdd}`;
+      await sleep(calm() ? 100 : 700);
+      clearLines();
+    }
+    if (res.coins.length) {
+      for (const c of res.coins) {
+        const node = cellEl(c.cell);
+        node?.classList.add('is-coin');
+        floatText(node, `+${fmt(c.amount)}`, 'win');
+        sfx.coinLand();
+        await sleep(calm() ? 50 : 260);
+      }
+    }
+    if (res.wins.length || res.scatter.amount) showWins(res, false);
+    if (res.expanded) {
+      await sleep(calm() ? 100 : 500);
+      clearLines();
+      for (const r of res.expanded.reels) {
+        const { strip, reel } = reels[r];
+        strip.replaceChildren(...[0, 1, 2].map(() => cell(res.expanded.symbol)));
+        reel.classList.add('is-expanded');
+        sfx.whoosh();
+        await sleep(calm() ? 40 : 280);
+      }
+      showLines(m.lines.map((_, i) => i), false, []);
+      res.expanded.reels.forEach((r) => markCells([0, 1, 2].map((row) => [row, r])));
+    }
+    if (res.total > 0) {
+      machine.classList.add('is-winning');
+      const parts = [];
+      if (res.lineTotal) parts.push(`${m.ways ? 'Wege' : 'Linien'}: ${fmt(res.lineTotal)}${res.mult > 1 ? ` (×${res.mult})` : ''}`);
+      if (res.coinTotal) parts.push(`Münzen: ${fmt(res.coinTotal)}`);
+      if (res.scatter.amount) parts.push(`Scatter: ${fmt(res.scatter.amount)}`);
+      if (res.expanded) parts.push(`${symName(res.expanded.symbol)} auf ${res.expanded.count} Walzen: ${fmt(res.expanded.amount)}`);
+      msg.textContent = parts.join(' · ');
+      if (res.total >= fs.bet * 30) {
+        countUp(winNum, 0, res.total, 1500);
+        await bigWin(res.jackpot ? 'jackpot' : 'mega', res.total);
+      } else {
+        sfx.win();
+        await countUp(winNum, 0, res.total, Math.min(1100, 300 + res.total / 2));
+      }
+    } else if (!res.retrigger) msg.textContent = `Freispiel ${fs.played} von ${fs.total}`;
+    if (res.retrigger) {
+      markCells(res.scatter.cells);
+      msg.textContent = `+${res.retrigger} FREISPIELE!`;
+      toast(`+${res.retrigger} Freispiele!`, 'win');
+      sfx.bigWin();
+      confetti(120);
+      await sleep(calm() ? 200 : 900);
+    }
+    await sleep(calm() ? 100 : res.total ? 900 : 250);
+    reels.forEach(({ reel }) => reel.classList.remove('is-expanded'));
+    machine.classList.remove('is-winning');
+  }
+
+  async function endFeature() {
+    const f = fs;
+    fs = null;
+    st.setFeature(null);
+    st.bonusWin('slots', f.won, 0, { machine: m.id, kind: f.won >= f.bet * 10 ? 'bonus' : null });
+    st.maxCounter('fsBest', f.won);
+    if (duel) duelScore += f.won;
+    paintFs();
+    paintAfford();
+    clearLines();
+    winNum.textContent = fmt(f.won);
+    msg.textContent = `Freispiele beendet: ${fmt(f.won)} Chips!`;
+    const ratio = f.won / f.bet;
+    if (ratio >= 10) await bigWin(ratio >= 30 ? 'mega' : 'big', f.won);
+    if (!alive) return;
+    const final = await summaryDialog(f);
+    if (!alive) return;
+    winNum.textContent = fmt(final);
+    if (final !== f.won) msg.textContent = final > f.won ? `Risiko gewonnen: ${fmt(final)} Chips!` : 'Risiko verloren.';
+    paintAfford();
+  }
+
+  // ---------- Dialoge der Freispiele
+  function upgradeDialog() {
+    return new Promise((resolve) => {
+      const segs = L.upgradeWheel(m, fs.scatters);
+      const big = F.spins * 2;
+      const n20 = segs.filter((x) => x === big).length;
+      const R = 120;
+      const svg = document.createElementNS(NS, 'svg');
+      svg.setAttribute('viewBox', '-130 -130 260 260');
+      svg.setAttribute('class', 'uw__svg');
+      const rot = document.createElementNS(NS, 'g');
+      const step = 360 / segs.length;
+      segs.forEach((v, i) => {
+        const a0 = ((i * step - 90) * Math.PI) / 180;
+        const a1 = (((i + 1) * step - 90) * Math.PI) / 180;
+        const p = document.createElementNS(NS, 'path');
+        p.setAttribute('d', `M0 0 L ${R * Math.cos(a0)} ${R * Math.sin(a0)} A ${R} ${R} 0 0 1 ${R * Math.cos(a1)} ${R * Math.sin(a1)} Z`);
+        p.setAttribute('class', `uw__seg${v === big ? ' is-big' : ''}${i % 2 ? ' is-alt' : ''}`);
+        rot.append(p);
+        const am = (((i + 0.5) * step - 90) * Math.PI) / 180;
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', String(78 * Math.cos(am)));
+        t.setAttribute('y', String(78 * Math.sin(am)));
+        t.setAttribute('class', `uw__label${v === big ? ' is-big' : ''}`);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('dominant-baseline', 'central');
+        t.setAttribute('transform', `rotate(${(i + 0.5) * step} ${78 * Math.cos(am)} ${78 * Math.sin(am)})`);
+        t.textContent = String(v);
+        rot.append(t);
+      });
+      const hub = document.createElementNS(NS, 'circle');
+      hub.setAttribute('r', '26');
+      hub.setAttribute('class', 'uw__hub');
+      svg.append(rot, hub);
+      const result = el('p.uw__result', { 'aria-live': 'polite' }, n20 === segs.length ? 'Alle Felder zeigen 20 – garantiert!' : `${n20} von ${segs.length} Feldern bringen ${big} Freispiele.`);
+      const btn = el('button.btn.btn--gold.btn--xl', { type: 'button' }, 'Upgrade-Rad drehen');
+      const body = el('div.uw',
+        el('div.uw__scatters', Array.from({ length: fs.scatters }, () => el('span.uw__scatter', { html: symSvg(m.scatter) }))),
+        el('div.uw__title', `${F.spins} FREISPIELE!`),
+        el('p.uw__lead', `Dreh das Upgrade-Rad – mit Glück werden daraus ${big}!`),
+        el('div.uw__wheel', svg, el('div.uw__pointer')),
+        result,
+        btn);
+      featureDlg = modal({ body, cls: 'modal--fs', dismissable: false, onClose: () => { featureDlg = null; resolve(); } });
+      let spun = false;
+      btn.addEventListener('click', async () => {
+        if (spun) { featureDlg?.close(); return; }
+        spun = true;
+        btn.disabled = true;
+        sfx.whoosh();
+        const idx = L.rollUpgrade(m, fs);
+        st.setFeature(fs);
+        if (fs.upgraded) st.bump('fsUpgrades');
+        const jitter = (randInt(60) - 30) / 100;
+        const target = 360 * 6 - (idx + 0.5 + jitter * 0.8) * step;
+        const dur = calm() ? 400 : 3600;
+        rot.style.transformOrigin = '0 0';
+        rot.style.transition = `transform ${dur}ms cubic-bezier(.1,.7,.15,1)`;
+        rot.style.transform = `rotate(${target}deg)`;
+        const tick = setInterval(() => sfx.tick(), 120);
+        await sleep(dur * 0.85);
+        clearInterval(tick);
+        await sleep(dur * 0.15 + 150);
+        paintFs();
+        if (fs.upgraded) {
+          result.textContent = `🎉 UPGRADE! ${fs.total} FREISPIELE!`;
+          result.classList.add('is-big');
+          sfx.bigWin();
+          confetti(180);
+        } else {
+          result.textContent = `${fs.total} Freispiele – viel Glück!`;
+          sfx.win();
+        }
+        btn.textContent = 'Freispiele starten';
+        btn.disabled = false;
+      });
     });
+  }
+
+  function specialDialog() {
+    return new Promise((resolve) => {
+      const S = L.pickSpecial(m, fs);
+      st.setFeature(fs);
+      const box = el('div.sp__box', { html: symSvg(m.specials[0]) });
+      const name = el('p.sp__name', '…');
+      const btn = el('button.btn.btn--gold.btn--xl', { type: 'button', disabled: true }, 'Freispiele starten');
+      const body = el('div.sp', el('div.uw__title', 'SPEZIALSYMBOL'), el('p.uw__lead', 'Dieses Symbol breitet sich in den Freispielen aus und zahlt auf allen Linien.'), box, name, btn);
+      featureDlg = modal({ body, cls: 'modal--fs', dismissable: false, onClose: () => { featureDlg = null; resolve(); } });
+      btn.addEventListener('click', () => featureDlg?.close());
+      (async () => {
+        const rounds = calm() ? 3 : 22;
+        for (let i = 0; i < rounds; i++) {
+          box.innerHTML = symSvg(m.specials[i % m.specials.length]);
+          sfx.tick();
+          await sleep(50 + i * i * 0.9);
+          if (!featureDlg) return;
+        }
+        box.innerHTML = symSvg(S);
+        box.classList.add('is-done');
+        name.textContent = `${symName(S)} – zahlt ab 3 Walzen auf allen ${m.lines.length} Linien.`;
+        sfx.bigWin();
+        paintFs();
+        btn.disabled = false;
+        btn.focus({ preventScroll: true });
+      })();
+    });
+  }
+
+  function summaryDialog(f) {
+    return new Promise((resolve) => {
+      let chosen = false;
+      const amt = el('b.fs-sum__amount', '0');
+      const canGamble = f.won > 0 && !duel;
+      const stats = [`${f.played} Freispiele`];
+      if (f.upgraded) stats.push('Upgrade auf 20');
+      if (f.retriggers) stats.push(`${f.retriggers}× Nachschlag`);
+      if (F.type === 'collect') stats.push(`Multiplikator bis ×${f.mult}`);
+      if (F.type === 'expand' && f.special) stats.push(`Spezialsymbol ${symName(f.special)}`);
+      const gambleBtn = (mode, label) => el('button.btn.btn--lg.btn--pink', {
+        type: 'button',
+        onclick: () => {
+          chosen = true;
+          featureDlg?.close();
+          openGamble(f.won, { game: 'slots', stake: f.bet, mode }).then((v) => resolve(v));
+        },
+      }, label);
+      const body = el('div.fs-sum',
+        el('div.uw__title', 'FREISPIELE BEENDET'),
+        el('div.fs-sum__win', chipIcon(), amt),
+        el('p.fs-sum__stats', stats.join(' · ')),
+        canGamble ? el('p.fs-sum__hint', 'Willst du den Gewinn riskieren? Rot/Schwarz oder die Risikoleiter – oder einfach nehmen.') : null,
+        el('div.fs-sum__btns',
+          el('button.btn.btn--gold.btn--lg', { type: 'button', onclick: () => featureDlg?.close() }, f.won > 0 ? '✓ Nehmen' : 'Weiter'),
+          canGamble ? gambleBtn('cards', '🃏 Rot/Schwarz') : null,
+          canGamble ? gambleBtn('ladder', '🪜 Risikoleiter') : null));
+      featureDlg = modal({ body, cls: 'modal--fs', dismissable: false, onClose: () => { featureDlg = null; if (!chosen) resolve(f.won); } });
+      countUp(amt, 0, f.won, calm() ? 0 : 1200);
+      if (f.won > 0) sfx.win();
+    });
+  }
+
+  // ---------- Risiko-Angebot
+  function showOffer(amount) {
+    dismissOffer();
+    offer = offerBar({
+      amount, game: 'slots', stake: bet,
+      onDone: (v) => {
+        offer = null;
+        if (!alive) return;
+        clearInterval(cycleTimer);
+        clearLines();
+        winNum.textContent = fmt(v);
+        msg.textContent = v > amount ? `Risiko gewonnen: ${fmt(v)} Chips!` : v === 0 ? 'Risiko verloren – weiter geht’s!' : `${fmt(v)} Chips genommen.`;
+        paintAfford();
+      },
+    });
+    offerSlot.replaceChildren(offer);
+  }
+  function dismissOffer() {
+    if (offer) offer.dismiss();
+    offer = null;
+  }
+
+  // ---------- Duell
+  async function finishDuel() {
+    if (duelDone) return;
+    duelDone = true;
+    paintAfford();
+    msg.textContent = `Duell beendet: ${fmt(duelScore)} Chips gewonnen!`;
+    if (duel.onDone) await duel.onDone(duelScore);
   }
 
   function stopAuto() {
@@ -259,13 +737,13 @@ export function mount(root) {
   autoBtn.addEventListener('click', () => {
     sfx.click();
     if (auto > 0) { stopAuto(); return; }
-    auto = 10;
-    autoBtn.textContent = 'STOP (10)';
+    auto = duel ? duelLeft : 10;
+    autoBtn.textContent = `STOP (${auto})`;
     autoBtn.setAttribute('aria-pressed', 'true');
     if (!spinning) spin();
   });
   const onKey = (e) => {
-    if (e.code === 'Space' && !e.target.closest('input, textarea, button')) {
+    if (e.code === 'Space' && !e.target.closest('input, textarea, button, a') && !document.querySelector('.modal-backdrop')) {
       e.preventDefault();
       spin();
     }
@@ -277,13 +755,50 @@ export function mount(root) {
   paintPaytable();
   paintAfford();
 
-  return () => {
-    alive = false;
-    clearInterval(cycleTimer);
-    document.removeEventListener('keydown', onKey);
-    offChips();
-    finalize();
+  // Offene Freispiele (z. B. nach Neuladen) direkt hier weiterspielen.
+  const open = st.feature();
+  if (open && open.machine === m.id && !duel) setTimeout(() => alive && runFeature(open), 400);
+
+  return {
+    unmount: () => {
+      alive = false;
+      clearInterval(cycleTimer);
+      document.removeEventListener('keydown', onKey);
+      offChips();
+      dismissOffer();
+      if (featureDlg) featureDlg.close();
+      finalize();
+      if (st.feature()) resolvePendingFeature();
+      if (duel && !duelDone && duel.onLeave) duel.onLeave(duelScore, duelLeft);
+    },
+    guard: () => (duel && !duelDone && duelLeft < duel.spins
+      ? 'Dein Duell läuft noch. Wenn du jetzt gehst, zählen nur die bisherigen Spins.'
+      : null),
   };
 }
 
-export { chipIcon };
+/**
+ * Offene Freispiele ohne Oberfläche zu Ende spielen (beim Verlassen oder nach dem Neuladen).
+ * Jeder Spin wird genauso ausgewürfelt wie am Automaten.
+ */
+export function resolvePendingFeature() {
+  const f = st.feature();
+  if (!f) return null;
+  const m = MACHINES[f.machine];
+  if (!m) { st.setFeature(null); return null; }
+  const already = f.won;
+  if (!f.upgradeDone) {
+    L.rollUpgrade(m, f);
+    if (f.upgraded) st.bump('fsUpgrades');
+  }
+  if (m.feature.type === 'expand' && !f.special) L.pickSpecial(m, f);
+  while (L.featureLeft(f) > 0) {
+    const { res } = L.playFreeSpin(m, f);
+    if (res.total) st.give(res.total);
+  }
+  st.setFeature(null);
+  st.bonusWin('slots', f.won, 0, { machine: m.id, kind: f.won >= f.bet * 10 ? 'bonus' : null });
+  st.maxCounter('fsBest', f.won);
+  if (f.won > already || f.played) toast(`Deine Freispiele bei ${m.name} wurden fertig gespielt: ${fmt(f.won)} Chips gewonnen.`, 'win', 5000);
+  return f;
+}

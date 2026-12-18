@@ -10,7 +10,7 @@ import { openDailyWheel, claimRescueFlow } from '../bonus.js';
 import { sfx } from '../audio.js';
 
 const TILES = [
-  { key: 'slots', href: '#/slots', title: 'Slots', tag: '5 Walzen · 10 Gewinnlinien', badge: 'JACKPOT', art: slotsArt },
+  { key: 'slots', href: '#/slots', title: 'Slots', tag: '4 Automaten · Freispiele · Risiko', badge: 'FREISPIELE', art: slotsArt },
   { key: 'blackjack', href: '#/blackjack', title: 'Blackjack', tag: 'Schlag den Dealer · 3:2', badge: 'KLASSIKER', art: blackjackArt },
   { key: 'poker', href: '#/poker', title: 'Poker', tag: 'Texas Hold’em · 6 Plätze', badge: 'ALL-IN', art: pokerArt },
   { key: 'roulette', href: '#/roulette', title: 'Roulette', tag: 'Europäisch · 0–36', badge: 'ROT ODER SCHWARZ', art: rouletteArt },

@@ -7,6 +7,7 @@ import { sfx } from '../audio.js';
 import { betSelector, gameHeader } from '../ui.js';
 import { confetti, toast, floatText, coinRain } from '../fx.js';
 import { brokeHint } from '../bonus.js';
+import { offerSpot, gambleText } from '../gamble.js';
 
 const BETS = [10, 50, 100, 500, 1000];
 
@@ -35,10 +36,11 @@ export function mount(root) {
   const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem('friendsCasino.flipBet', v); paintAfford(); });
   const flipBtn = el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: flip }, 'WERFEN!');
   const hint = el('div');
+  const offer = offerSpot('coinflip');
 
   root.append(gameHeader('Coin Flip', 'Kopf oder Zahl – 50:50, Gewinn verdoppelt'),
     el('div.coinflip',
-      el('div.coinflip__stage', coinWrap, msg, streakEl),
+      el('div.coinflip__stage', coinWrap, msg, offer.el, streakEl),
       el('div.coinflip__controls',
         choice,
         el('div.control-group', el('span.control-label', 'Einsatz'), betSel),
@@ -67,6 +69,7 @@ export function mount(root) {
     if (flipping) return;
     if (!st.take(bet)) { sfx.error(); toast('Nicht genug Chips.', 'warn'); return; }
     flipping = true;
+    offer.dismiss();
     paintAfford();
     const result = randInt(2) === 0 ? 'kopf' : 'zahl';
     const win = result === pick;
@@ -111,6 +114,14 @@ export function mount(root) {
     st.release(win ? b * 2 : 0);
     paintStreak();
     paintHist();
+    if (alive && win) {
+      offer.show(b * 2, b, (v) => {
+        if (!alive) return;
+        msg.textContent = gambleText(v, b * 2);
+        msg.className = `flip-msg${v > b * 2 ? ' is-win' : v === 0 ? ' is-lose' : ''}`;
+        paintAfford();
+      });
+    }
   }
 
   paintStreak();
@@ -119,6 +130,7 @@ export function mount(root) {
   const offChips = st.on('chips', () => !flipping && paintAfford());
   return () => {
     alive = false;
+    offer.dismiss();
     offChips();
     finalize(false);
   };

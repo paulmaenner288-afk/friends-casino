@@ -7,6 +7,7 @@ import { symSvg } from '../symbols.js';
 import { betSelector, gameHeader } from '../ui.js';
 import { countUp, bigWin, confetti, toast } from '../fx.js';
 import { brokeHint } from '../bonus.js';
+import { offerSpot, gambleText } from '../gamble.js';
 import { PRIZES, PRICES, newTicket } from './scratch-logic.js';
 import { SYMBOL_NAMES } from './slots-logic.js';
 
@@ -26,6 +27,7 @@ export function mount(root) {
   const buyBtn = el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: buy }, 'Los kaufen');
   const revealBtn = el('button.btn.btn--ghost', { type: 'button', onclick: () => revealAll(), disabled: true }, 'Alles aufdecken');
   const hint = el('div');
+  const offer = offerSpot('scratch');
   const ticketEl = el('div.ticket',
     el('div.ticket__head', el('span', '★ GLÜCKS-LOS ★'), el('b.js-price')),
     el('div.ticket__play', cells, canvas),
@@ -36,7 +38,7 @@ export function mount(root) {
     el('div.scratch', ticketEl,
       el('div.scratch__side',
         el('div.control-group', el('span.control-label', 'Lospreis'), priceSel),
-        buyBtn, revealBtn, msg, hint,
+        buyBtn, revealBtn, msg, offer.el, hint,
         el('p.muted', 'Auszahlungsquote 90 %. Ob ein Los gewinnt, steht schon beim Kauf fest – wie bei einem echten Rubbellos.'))));
 
   function paintLegend() {
@@ -130,6 +132,7 @@ export function mount(root) {
     if (!revealed) return;
     if (!st.take(price)) { sfx.error(); toast('Nicht genug Chips.', 'warn'); return; }
     sfx.chips();
+    offer.dismiss();
     ticket = newTicket();
     const win = ticket.prize ? ticket.prize.mult * price : 0;
     if (win) st.give(win, { hold: true });
@@ -192,6 +195,7 @@ export function mount(root) {
     }
     st.release(win);
     if (alive) paintAfford();
+    if (alive && win > 0) offer.show(win, p, (v) => { if (!alive) return; msg.textContent = gambleText(v, win); paintAfford(); });
   }
 
   // Startbild: aufgedecktes Beispiel-Los
@@ -206,6 +210,7 @@ export function mount(root) {
 
   return () => {
     alive = false;
+    offer.dismiss();
     offChips();
     removeEventListener('resize', onResize);
     finalize(false);

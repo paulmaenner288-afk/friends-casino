@@ -61,6 +61,154 @@ const DEFS = `
     <polygon points="50,6 53,15 62,15 55,20 58,28 50,23 42,28 45,20 38,15 47,15" fill="#ffd23f"/>
     <polygon points="50,72 53,81 62,81 55,86 58,94 50,89 42,94 45,86 38,81 47,81" fill="#ffd23f"/>
   </symbol>
+  <linearGradient id="g-clover" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c8ffb0"/><stop offset=".45" stop-color="#39d353"/><stop offset="1" stop-color="#0b6b2a"/></linearGradient>
+  <linearGradient id="g-r10" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9fbff"/><stop offset=".5" stop-color="#2de2e6"/><stop offset="1" stop-color="#007a8a"/></linearGradient>
+  <linearGradient id="g-rj" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d6ffc2"/><stop offset=".5" stop-color="#39ff88"/><stop offset="1" stop-color="#0d8a3c"/></linearGradient>
+  <linearGradient id="g-rq" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd1f7"/><stop offset=".5" stop-color="#ff2bd6"/><stop offset="1" stop-color="#8a0a72"/></linearGradient>
+  <linearGradient id="g-rk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#cfe2ff"/><stop offset=".5" stop-color="#3d8bff"/><stop offset="1" stop-color="#1a2f9a"/></linearGradient>
+  <linearGradient id="g-ra" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe0b8"/><stop offset=".5" stop-color="#ff7a18"/><stop offset="1" stop-color="#a3290a"/></linearGradient>
+  <linearGradient id="g-wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9864a"/><stop offset=".55" stop-color="#8a4f22"/><stop offset="1" stop-color="#4f2a0f"/></linearGradient>
+  <linearGradient id="g-steel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f8ff"/><stop offset=".5" stop-color="#9fb2c9"/><stop offset="1" stop-color="#4b5a70"/></linearGradient>
+  <linearGradient id="g-paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff4d6"/><stop offset=".6" stop-color="#f0d39a"/><stop offset="1" stop-color="#b88a4a"/></linearGradient>
+  <radialGradient id="g-bone" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#e9e2d6"/><stop offset="1" stop-color="#a99f8f"/></radialGradient>
+  <linearGradient id="g-topaz" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffad1"/><stop offset=".45" stop-color="#ffd23f"/><stop offset="1" stop-color="#c77800"/></linearGradient>
+  <linearGradient id="g-amethyst" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0dcff"/><stop offset=".45" stop-color="#b46bff"/><stop offset="1" stop-color="#5a1aa8"/></linearGradient>
+  <linearGradient id="g-emerald" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d4ffe6"/><stop offset=".45" stop-color="#1fd17a"/><stop offset="1" stop-color="#05663a"/></linearGradient>
+  <linearGradient id="g-sapphire" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d6e6ff"/><stop offset=".45" stop-color="#2f6bff"/><stop offset="1" stop-color="#0c2378"/></linearGradient>
+  <linearGradient id="g-ruby" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd3dc"/><stop offset=".45" stop-color="#ff1f4b"/><stop offset="1" stop-color="#7a0020"/></linearGradient>
+  <radialGradient id="g-orb" cx=".38" cy=".32" r=".75"><stop offset="0" stop-color="#ffffff"/><stop offset=".25" stop-color="#9ef6ff"/><stop offset=".65" stop-color="#7b3dff"/><stop offset="1" stop-color="#2a0a6e"/></radialGradient>
+  <linearGradient id="g-bar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3a4a"/><stop offset="1" stop-color="#0d0d16"/></linearGradient>
+
+  <symbol id="sym-clover" viewBox="0 0 100 100">
+    <circle cx="50" cy="46" r="42" fill="#ffd23f" opacity=".18"/>
+    <path d="M50 46 C 58 62 60 74 66 88" stroke="#0b6b2a" stroke-width="6" fill="none" stroke-linecap="round"/>
+    <g stroke="#0b5a22" stroke-width="2" fill="url(#g-clover)">
+      <path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(0 50 46)"/>
+      <path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(90 50 46)"/>
+      <path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(180 50 46)"/>
+      <path d="M50 46 C 34 46 22 36 26 24 C 30 14 44 14 50 26 C 56 14 70 14 74 24 C 78 36 66 46 50 46Z" transform="rotate(270 50 46)"/>
+    </g>
+    <circle cx="50" cy="46" r="5" fill="#ffd23f"/>
+    <rect x="16" y="76" width="68" height="18" rx="9" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2"/>
+    <text x="50" y="90" text-anchor="middle" font-size="14" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#5a2a00" letter-spacing="1">BONUS</text>
+  </symbol>
+  <symbol id="sym-r10" viewBox="0 0 100 100"><text x="50" y="72" text-anchor="middle" font-size="58" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-r10)" stroke="#003a44" stroke-width="3" paint-order="stroke" letter-spacing="-4">10</text></symbol>
+  <symbol id="sym-rj" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-size="66" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-rj)" stroke="#063d1b" stroke-width="3" paint-order="stroke">J</text></symbol>
+  <symbol id="sym-rq" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-size="66" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-rq)" stroke="#45053a" stroke-width="3" paint-order="stroke">Q</text></symbol>
+  <symbol id="sym-rk" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-size="66" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-rk)" stroke="#0b1650" stroke-width="3" paint-order="stroke">K</text></symbol>
+  <symbol id="sym-ra" viewBox="0 0 100 100"><text x="50" y="74" text-anchor="middle" font-size="66" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-ra)" stroke="#4a1204" stroke-width="3" paint-order="stroke">A</text></symbol>
+  <symbol id="sym-anchor" viewBox="0 0 100 100">
+    <g fill="none" stroke="url(#g-steel)" stroke-width="9" stroke-linecap="round">
+      <circle cx="50" cy="18" r="8" stroke-width="6"/>
+      <path d="M50 26 V 86"/>
+      <path d="M32 40 H 68"/>
+      <path d="M16 62 C 18 80 34 88 50 88 C 66 88 82 80 84 62"/>
+    </g>
+    <path d="M10 66 L 16 56 L 24 66 Z M76 66 L 84 56 L 90 66 Z" fill="#c9d6e6" stroke="#4b5a70" stroke-width="2"/>
+    <path d="M47 30 V 80" stroke="#fff" stroke-width="2.5" opacity=".6"/>
+  </symbol>
+  <symbol id="sym-compass" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="42" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2.5"/>
+    <circle cx="50" cy="50" r="33" fill="#1b2140" stroke="#ffe9a0" stroke-width="2"/>
+    <g fill="#ffe9a0" font-size="11" font-weight="900" font-family="system-ui, sans-serif" text-anchor="middle"><text x="50" y="27">N</text><text x="50" y="82">S</text><text x="23" y="54">W</text><text x="77" y="54">O</text></g>
+    <polygon points="50,24 57,50 50,50" fill="#ff3864"/><polygon points="50,24 43,50 50,50" fill="#b3002a"/>
+    <polygon points="50,76 57,50 50,50" fill="#e9eef7"/><polygon points="50,76 43,50 50,50" fill="#9fb2c9"/>
+    <circle cx="50" cy="50" r="4.5" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="1.5"/>
+  </symbol>
+  <symbol id="sym-skull" viewBox="0 0 100 100">
+    <g stroke="#6d6455" stroke-width="2">
+      <rect x="10" y="64" width="80" height="11" rx="5.5" fill="url(#g-bone)" transform="rotate(28 50 70)"/>
+      <rect x="10" y="64" width="80" height="11" rx="5.5" fill="url(#g-bone)" transform="rotate(-28 50 70)"/>
+      <path d="M50 12 C 26 12 16 30 18 46 C 19 56 24 60 28 62 L 30 74 L 70 74 L 72 62 C 76 60 81 56 82 46 C 84 30 74 12 50 12 Z" fill="url(#g-bone)"/>
+    </g>
+    <ellipse cx="37" cy="44" rx="9" ry="10" fill="#2a0845"/><ellipse cx="63" cy="44" rx="9" ry="10" fill="#2a0845"/>
+    <circle cx="39" cy="42" r="2.5" fill="#ff2bd6"/><circle cx="65" cy="42" r="2.5" fill="#ff2bd6"/>
+    <path d="M50 52 L 45 60 H 55 Z" fill="#2a0845"/>
+    <path d="M38 66 V 73 M44 66 V 73 M50 66 V 73 M56 66 V 73 M62 66 V 73" stroke="#6d6455" stroke-width="2"/>
+  </symbol>
+  <symbol id="sym-chest" viewBox="0 0 100 100">
+    <ellipse cx="50" cy="36" rx="34" ry="12" fill="#ffd23f" opacity=".55"/>
+    <g fill="url(#g-gold)" stroke="#7a4a00" stroke-width="1.5"><circle cx="34" cy="36" r="7"/><circle cx="50" cy="32" r="7"/><circle cx="66" cy="36" r="7"/><circle cx="42" cy="40" r="6"/><circle cx="58" cy="40" r="6"/></g>
+    <path d="M12 44 H 88 V 84 C 88 87 86 89 83 89 H 17 C 14 89 12 87 12 84 Z" fill="url(#g-wood)" stroke="#3a1d08" stroke-width="2.5"/>
+    <path d="M10 28 C 10 18 22 12 50 12 C 78 12 90 18 90 28 V 44 H 10 Z" fill="url(#g-wood)" stroke="#3a1d08" stroke-width="2.5" transform="rotate(-10 12 44) translate(0 -6)"/>
+    <g fill="url(#g-gold)" stroke="#7a4a00" stroke-width="1.5"><rect x="22" y="44" width="8" height="45"/><rect x="70" y="44" width="8" height="45"/><rect x="12" y="44" width="76" height="6"/></g>
+    <rect x="42" y="52" width="16" height="18" rx="3" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2"/>
+    <circle cx="50" cy="60" r="3" fill="#3a1d08"/>
+  </symbol>
+  <symbol id="sym-map" viewBox="0 0 100 100">
+    <path d="M14 22 L 36 14 L 64 22 L 86 14 V 78 L 64 86 L 36 78 L 14 86 Z" fill="url(#g-paper)" stroke="#7a4a1a" stroke-width="2.5" stroke-linejoin="round"/>
+    <path d="M36 14 V 78 M64 22 V 86" stroke="#b88a4a" stroke-width="2" opacity=".7"/>
+    <path d="M24 66 C 34 58 30 44 44 42 C 56 40 54 30 66 30" stroke="#7a4a1a" stroke-width="3" fill="none" stroke-dasharray="4 5" stroke-linecap="round"/>
+    <path d="M62 24 L 76 38 M76 24 L 62 38" stroke="#e8132e" stroke-width="6" stroke-linecap="round"/>
+    <rect x="18" y="72" width="64" height="18" rx="9" fill="#e8132e" stroke="#fff" stroke-width="2"/>
+    <text x="50" y="86" text-anchor="middle" font-size="13" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff" letter-spacing="1">WILD</text>
+  </symbol>
+  <symbol id="sym-topaz" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="36" fill="url(#g-topaz)" stroke="#fff6c2" stroke-width="2.5"/>
+    <polygon points="50,22 70,36 70,64 50,78 30,64 30,36" fill="#ffe680" opacity=".55" stroke="#fff6c2" stroke-width="1.5"/>
+    <path d="M50 14 V 22 M50 78 V 86 M14 50 H 30 M70 50 H 86 M24 24 L 30 36 M76 24 L 70 36 M24 76 L 30 64 M76 76 L 70 64" stroke="#fff6c2" stroke-width="1.5" opacity=".8"/>
+    <ellipse cx="38" cy="34" rx="8" ry="5" fill="#fff" opacity=".7" transform="rotate(-30 38 34)"/>
+  </symbol>
+  <symbol id="sym-amethyst" viewBox="0 0 100 100">
+    <polygon points="50,10 84,30 84,70 50,90 16,70 16,30" fill="url(#g-amethyst)" stroke="#f0dcff" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="50,26 70,38 70,62 50,74 30,62 30,38" fill="#d9b3ff" opacity=".45" stroke="#f0dcff" stroke-width="1.5"/>
+    <path d="M50 10 V 26 M84 30 L 70 38 M84 70 L 70 62 M50 90 V 74 M16 70 L 30 62 M16 30 L 30 38" stroke="#f0dcff" stroke-width="1.5" opacity=".8"/>
+    <polygon points="30,30 42,24 36,40" fill="#fff" opacity=".7"/>
+  </symbol>
+  <symbol id="sym-emerald" viewBox="0 0 100 100">
+    <polygon points="32,12 68,12 88,32 88,68 68,88 32,88 12,68 12,32" fill="url(#g-emerald)" stroke="#d4ffe6" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="30" y="30" width="40" height="40" fill="#7dffb6" opacity=".35" stroke="#d4ffe6" stroke-width="1.5"/>
+    <path d="M32 12 L 30 30 M68 12 L 70 30 M88 32 L 70 30 M88 68 L 70 70 M68 88 L 70 70 M32 88 L 30 70 M12 68 L 30 70 M12 32 L 30 30" stroke="#d4ffe6" stroke-width="1.5" opacity=".8"/>
+    <polygon points="34,18 48,18 36,28" fill="#fff" opacity=".7"/>
+  </symbol>
+  <symbol id="sym-sapphire" viewBox="0 0 100 100">
+    <ellipse cx="50" cy="50" rx="30" ry="40" fill="url(#g-sapphire)" stroke="#d6e6ff" stroke-width="2.5"/>
+    <ellipse cx="50" cy="50" rx="15" ry="22" fill="#7aa5ff" opacity=".4" stroke="#d6e6ff" stroke-width="1.5"/>
+    <path d="M50 10 V 28 M50 72 V 90 M20 50 H 35 M65 50 H 80 M29 22 L 40 33 M71 22 L 60 33 M29 78 L 40 67 M71 78 L 60 67" stroke="#d6e6ff" stroke-width="1.5" opacity=".8"/>
+    <ellipse cx="40" cy="30" rx="6" ry="9" fill="#fff" opacity=".65" transform="rotate(-20 40 30)"/>
+  </symbol>
+  <symbol id="sym-ruby" viewBox="0 0 100 100">
+    <path d="M50 88 C 22 70 10 54 10 36 C 10 22 20 12 33 12 C 41 12 47 16 50 22 C 53 16 59 12 67 12 C 80 12 90 22 90 36 C 90 54 78 70 50 88 Z" fill="url(#g-ruby)" stroke="#ffd3dc" stroke-width="2.5"/>
+    <path d="M50 24 L 32 38 L 50 70 L 68 38 Z" fill="#ff7a93" opacity=".45" stroke="#ffd3dc" stroke-width="1.5"/>
+    <path d="M10 36 L 32 38 M90 36 L 68 38 M50 70 V 88" stroke="#ffd3dc" stroke-width="1.5" opacity=".8"/>
+    <ellipse cx="30" cy="26" rx="8" ry="5" fill="#fff" opacity=".7" transform="rotate(-35 30 26)"/>
+  </symbol>
+  <symbol id="sym-goldbar" viewBox="0 0 100 100">
+    <polygon points="8,72 24,46 76,46 92,72" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="24,46 32,30 68,30 76,46" fill="#fff0a8" stroke="#7a4a00" stroke-width="2.5" stroke-linejoin="round"/>
+    <polygon points="8,72 92,72 88,80 12,80" fill="#b8860b" stroke="#7a4a00" stroke-width="2" stroke-linejoin="round"/>
+    <text x="50" y="66" text-anchor="middle" font-size="13" font-weight="900" font-family="system-ui, sans-serif" fill="#7a4a00">999</text>
+    <path d="M30 34 H 50" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".8"/>
+  </symbol>
+  <symbol id="sym-crown" viewBox="0 0 100 100">
+    <path d="M12 74 L 8 30 L 30 50 L 50 16 L 70 50 L 92 30 L 88 74 Z" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2.5" stroke-linejoin="round"/>
+    <rect x="12" y="72" width="76" height="14" rx="4" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2.5"/>
+    <circle cx="8" cy="29" r="5" fill="#ff1f4b" stroke="#fff" stroke-width="1.5"/><circle cx="50" cy="14" r="6" fill="#2f6bff" stroke="#fff" stroke-width="1.5"/><circle cx="92" cy="29" r="5" fill="#1fd17a" stroke="#fff" stroke-width="1.5"/>
+    <circle cx="30" cy="79" r="3.5" fill="#ff1f4b"/><circle cx="50" cy="79" r="3.5" fill="#2f6bff"/><circle cx="70" cy="79" r="3.5" fill="#1fd17a"/>
+    <path d="M24 64 L 22 42" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6"/>
+  </symbol>
+  <symbol id="sym-crown2" viewBox="0 0 100 100"><use href="#sym-crown" width="100" height="100"/><rect x="26" y="40" width="48" height="28" rx="14" fill="#ff2bd6" stroke="#fff" stroke-width="2.5"/><text x="50" y="62" text-anchor="middle" font-size="22" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff">×2</text></symbol>
+  <symbol id="sym-crown3" viewBox="0 0 100 100"><use href="#sym-crown" width="100" height="100"/><rect x="26" y="40" width="48" height="28" rx="14" fill="#7b1fff" stroke="#fff" stroke-width="2.5"/><text x="50" y="62" text-anchor="middle" font-size="22" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#fff">×3</text></symbol>
+  <symbol id="sym-orb" viewBox="0 0 100 100">
+    <path d="M28 80 L 34 70 H 66 L 72 80 Z" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2"/>
+    <rect x="22" y="80" width="56" height="9" rx="4" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="2"/>
+    <circle cx="50" cy="42" r="32" fill="url(#g-orb)" stroke="#e4fdff" stroke-width="2.5"/>
+    <path d="M50 26 L 53 38 L 64 42 L 53 46 L 50 58 L 47 46 L 36 42 L 47 38 Z" fill="#fff" opacity=".9"/>
+    <circle cx="66" cy="28" r="2.5" fill="#fff"/><circle cx="34" cy="56" r="2" fill="#fff"/>
+    <ellipse cx="38" cy="26" rx="9" ry="5" fill="#fff" opacity=".55" transform="rotate(-30 38 26)"/>
+  </symbol>
+  <symbol id="sym-bar" viewBox="0 0 100 100">
+    <rect x="8" y="30" width="84" height="40" rx="8" fill="url(#g-bar)" stroke="url(#g-gold)" stroke-width="5"/>
+    <text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="url(#g-gold)" letter-spacing="2">BAR</text>
+  </symbol>
+  <symbol id="sym-coin" viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="40" fill="url(#g-gold)" stroke="#7a4a00" stroke-width="3"/>
+    <circle cx="50" cy="50" r="31" fill="none" stroke="#fff6c2" stroke-width="2.5" stroke-dasharray="5 4"/>
+    <ellipse cx="36" cy="32" rx="10" ry="6" fill="#fff" opacity=".6" transform="rotate(-30 36 32)"/>
+  </symbol>
+  <symbol id="sym-coin1" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#7a4a00">×1</text></symbol>
+  <symbol id="sym-coin2" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#7a4a00">×2</text></symbol>
+  <symbol id="sym-coin5" viewBox="0 0 100 100"><use href="#sym-coin" width="100" height="100"/><text x="50" y="62" text-anchor="middle" font-size="30" font-weight="900" font-family="'Arial Black', system-ui, sans-serif" fill="#b3002a">×5</text></symbol>
   <symbol id="chip" viewBox="0 0 64 64">
     <circle cx="32" cy="32" r="30" fill="url(#g-chip)" stroke="#5a0040" stroke-width="1.5"/>
     <circle cx="32" cy="32" r="25" fill="none" stroke="#fff" stroke-width="7" stroke-dasharray="8 11.635"/>

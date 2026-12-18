@@ -8,6 +8,7 @@ import { sfx, unlockAudio, isMuted, setMuted, onMute } from './audio.js';
 import { injectDefs } from './symbols.js';
 import { toast, confetti, coinRain, countUp } from './fx.js';
 import { modal, confirmDialog, closeModals, go, logoEl } from './ui.js';
+import { settlePendingGamble } from './gamble.js';
 
 import * as lobby from './views/lobby.js';
 import * as leaderboard from './views/leaderboard.js';
@@ -19,9 +20,11 @@ import * as poker from './games/poker.js';
 import * as roulette from './games/roulette.js';
 import * as scratch from './games/scratch.js';
 import * as coinflip from './games/coinflip.js';
+import * as friends from './views/friends.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
+  freunde: friends, duell: { mount: friends.mountDuel },
 };
 
 let current = null; // { unmount, guard }
@@ -42,10 +45,19 @@ async function route() {
     location.replace('#/');
     return;
   }
+  if (path === 'freund') {
+    // Freundes-Link: merken, notfalls erst anmelden, dann eintragen.
+    friends.rememberInvite(rest[0] || '');
+    if (!st.registered()) { onboarding(); return; }
+    friends.applyInvite();
+    location.replace('#/freunde');
+    return;
+  }
   if (!st.registered()) {
     onboarding();
     return;
   }
+  friends.startDuelWatch();
   const mod = ROUTES[path] ?? lobby;
   const target = ROUTES[path] ? path : '';
   if (current && current.guard && currentPath !== target) {
@@ -257,10 +269,15 @@ function start() {
   if (st.registered()) {
     returnPokerStack();
     blackjack.resumePending();
+    settlePendingGamble();
+    // Offene Freispiele: am eigenen Automaten weiterspielen, sonst automatisch fertig spielen.
+    const f = st.feature();
+    if (f && !location.hash.startsWith(`#/slots/${f.machine}`)) slots.resolvePendingFeature();
     shown = st.shownChips();
     $('#balance-num').textContent = fmt(shown);
   }
   st.on('stats', () => announce(checkAchievements()));
+  st.on('friends', () => announce(checkAchievements()));
   onSync((s) => {
     if (s === 'name-taken') toast('Dein Spielername ist schon vergeben. Bitte ändere ihn im Profil.', 'warn', 6000);
   });

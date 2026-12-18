@@ -1,51 +1,18 @@
-// Spielautomat: 5 Walzen × 3 Reihen, 10 Gewinnlinien.
-// Reine Logik ohne Oberfläche – testbar und nachrechenbar.
+// Spielautomaten-Logik für alle Automaten aus slot-machines.js: Walzenbänder, Auswertung,
+// Scatter, Freispiele mit ihren Spezialfunktionen. Reine Logik ohne Oberfläche –
+// testbar und exakt nachrechenbar (exactStats zählt jede Walzenstellung durch).
 
 import { randInt } from '../rng.js';
+import { MACHINES, MAX_FREE_SPINS, UPGRADE_SEGMENTS } from './slot-machines.js';
 
-export const SYMBOLS = ['cherry', 'lemon', 'bell', 'star', 'diamond', 'seven', 'wild'];
+export * from './slot-machines.js';
 
-export const SYMBOL_NAMES = {
-  cherry: 'Kirsche', lemon: 'Zitrone', bell: 'Glocke', star: 'Stern',
-  diamond: 'Diamant', seven: '7er', wild: 'Wild',
-};
+export const machine = (id) => MACHINES[id] || null;
 
-/** Auszahlung als Vielfaches des Linieneinsatzes für 3 / 4 / 5 gleiche von links. */
-export const PAYTABLE = {
-  cherry: { 3: 4, 4: 10, 5: 30 },
-  lemon: { 3: 4, 4: 12, 5: 40 },
-  bell: { 3: 6, 4: 18, 5: 60 },
-  star: { 3: 10, 4: 30, 5: 100 },
-  diamond: { 3: 20, 4: 70, 5: 250 },
-  seven: { 3: 40, 4: 150, 5: 1000 },
-  wild: { 3: 60, 4: 300, 5: 2500 },
-};
-// Exakte Auszahlungsquote mit diesen Werten: 96,1 % (siehe exactRTP und tests/).
+// ---------------------------------------------------------------- Walzenbänder
 
-/** Häufigkeit der Symbole auf jedem Walzenband (32 Felder). */
-export const REEL_COUNTS = { cherry: 7, lemon: 7, bell: 6, star: 5, diamond: 3, seven: 2, wild: 2 };
-
-/** Gewinnlinien: Reihe (0 oben, 1 Mitte, 2 unten) je Walze. */
-export const LINES = [
-  [1, 1, 1, 1, 1],
-  [0, 0, 0, 0, 0],
-  [2, 2, 2, 2, 2],
-  [0, 1, 2, 1, 0],
-  [2, 1, 0, 1, 2],
-  [1, 0, 0, 0, 1],
-  [1, 2, 2, 2, 1],
-  [0, 0, 1, 2, 2],
-  [2, 2, 1, 0, 0],
-  [1, 2, 1, 0, 1],
-];
-
-export const LINE_COLORS = ['#ff2bd6', '#ffd23f', '#2de2e6', '#39ff88', '#ff7a18',
-  '#b46bff', '#ff3864', '#00b3ff', '#c6ff00', '#ff9ef5'];
-
-export const BETS = [10, 50, 100, 500, 1000];
-
-// Festes Walzenband pro Walze: die Symbole werden mit einem festen Startwert verteilt,
-// damit das Band immer gleich aussieht (wie bei einem echten Automaten).
+// Festes Band pro Walze: die Symbole werden mit festem Startwert verteilt, damit das Band
+// immer gleich aussieht (wie bei einem echten Automaten). Gezogen wird nur der Stopp.
 function seeded(seed) {
   let s = seed >>> 0;
   return () => {
@@ -54,102 +21,466 @@ function seeded(seed) {
   };
 }
 
-export function buildStrips() {
-  const strips = [];
-  for (let reel = 0; reel < 5; reel++) {
-    const strip = [];
-    for (const sym of SYMBOLS) for (let i = 0; i < REEL_COUNTS[sym]; i++) strip.push(sym);
-    const r = seeded(7919 * (reel + 1));
-    for (let i = strip.length - 1; i > 0; i--) {
-      const j = Math.floor(r() * (i + 1));
-      [strip[i], strip[j]] = [strip[j], strip[i]];
-    }
-    strips.push(strip);
+function buildStrip(m, counts, seed) {
+  const strip = [];
+  for (const [sym, n] of Object.entries(counts)) for (let i = 0; i < n; i++) strip.push(sym);
+  const r = seeded(seed);
+  for (let i = strip.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [strip[i], strip[j]] = [strip[j], strip[i]];
   }
-  return strips;
+  // Scatter nie zweimal im selben Fenster: pro Walze ist höchstens einer zu sehen.
+  const L = strip.length;
+  for (let guard = 0; guard < 500; guard++) {
+    const pos = [];
+    strip.forEach((s, i) => { if (s === m.scatter) pos.push(i); });
+    let bad = -1;
+    for (const i of pos) for (const j of pos) if (i !== j && (j - i + L) % L < m.rows) bad = j;
+    if (bad < 0) break;
+    let k;
+    do k = Math.floor(r() * L); while (strip[k] === m.scatter);
+    [strip[bad], strip[k]] = [strip[k], strip[bad]];
+  }
+  return strip;
 }
 
-export const STRIPS = buildStrips();
-
-/** Zufällige Stopps (eine Position pro Walze) → 3×5-Raster grid[reihe][walze]. */
-export function spinGrid(rand = randInt) {
-  const stops = STRIPS.map((s) => rand(s.length));
-  return gridFromStops(stops);
+const stripCache = new Map();
+/** Walzenbänder eines Automaten. mode: 'base' (Grundspiel) | 'free' (Freispiele). */
+export function strips(m, mode = 'base') {
+  const key = `${m.id}:${mode}`;
+  if (!stripCache.has(key)) {
+    stripCache.set(key, m[mode].map((counts, reel) => buildStrip(m, counts, m.seed * (reel + 1) + (mode === 'free' ? 7777 : 0))));
+  }
+  return stripCache.get(key);
 }
 
-export function gridFromStops(stops) {
-  const grid = [[], [], []];
+/** Zufällige Stopps (eine Position pro Walze) → Raster grid[reihe][walze]. */
+export function spin(m, mode = 'base', rand = randInt) {
+  return gridFromStops(m, mode, strips(m, mode).map((s) => rand(s.length)));
+}
+
+export function gridFromStops(m, mode, stops) {
+  const S = strips(m, mode);
+  const grid = Array.from({ length: m.rows }, () => []);
   stops.forEach((stop, reel) => {
-    const strip = STRIPS[reel];
-    for (let row = 0; row < 3; row++) grid[row][reel] = strip[(stop + row) % strip.length];
+    const strip = S[reel];
+    for (let row = 0; row < m.rows; row++) grid[row][reel] = strip[(stop + row) % strip.length];
   });
   return grid;
 }
 
-/** Bewertung einer Linie (5 Symbole) → { mult, symbol, count } oder null. */
-export function lineResult(syms) {
-  let best = null;
-  let w = 0;
-  while (w < 5 && syms[w] === 'wild') w++;
-  if (w >= 3) best = { mult: PAYTABLE.wild[w], symbol: 'wild', count: w };
-  const target = syms.find((s) => s !== 'wild');
-  if (target) {
-    let c = 0;
-    while (c < 5 && (syms[c] === target || syms[c] === 'wild')) c++;
-    if (c >= 3 && (!best || PAYTABLE[target][c] > best.mult)) best = { mult: PAYTABLE[target][c], symbol: target, count: c };
-  }
-  return best;
+/** Alle Symbole, die auf den Walzen eines Modus vorkommen. */
+export function symbolsOf(m, mode = 'base') {
+  const set = new Set();
+  for (const c of m[mode]) for (const s of Object.keys(c)) set.add(s);
+  return [...set];
 }
 
-/** Gesamtauswertung eines Rasters bei Gesamteinsatz bet. */
-export function evaluate(grid, bet) {
-  const lineBet = bet / LINES.length;
-  const wins = [];
-  let total = 0;
-  let jackpot = false;
-  LINES.forEach((rows, li) => {
-    const syms = rows.map((row, reel) => grid[row][reel]);
-    const r = lineResult(syms);
-    if (r) {
-      const amount = Math.round(r.mult * lineBet);
-      total += amount;
-      if (r.symbol === 'seven' && r.count === 5) jackpot = true;
-      if (r.symbol === 'wild' && r.count === 5) jackpot = true;
-      wins.push({ line: li, ...r, amount, cells: rows.slice(0, r.count).map((row, reel) => [row, reel]) });
+export const isWild = (m, s) => m.wilds[s] !== undefined;
+
+// ---------------------------------------------------------------- Bausteine der Auswertung
+
+const LR = { mult: 0, symbol: null, count: 0 };
+
+/**
+ * Eine Gewinnlinie: gleiche Symbole von links, Wild ersetzt alles außer Scatter.
+ * Liefert das Vielfache des Linieneinsatzes (0 = kein Gewinn) und füllt LR.
+ */
+function lineCore(m, grid, rows) {
+  const n = rows.length;
+  let w = 0;
+  while (w < n && m.wilds[grid[rows[w]][w]] !== undefined) w++;
+  let mult = 0;
+  let symbol = null;
+  let count = 0;
+  if (w > 0) {
+    const wk = grid[rows[0]][0];
+    const p = m.pays[wk] && m.pays[wk][w];
+    if (p) { mult = p; symbol = wk; count = w; }
+  }
+  if (w < n) {
+    const target = grid[rows[w]][w];
+    const tp = m.pays[target];
+    if (tp) {
+      let c = w + 1;
+      while (c < n) {
+        const s = grid[rows[c]][c];
+        if (s === target || m.wilds[s] !== undefined) c++; else break;
+      }
+      const p = tp[c];
+      if (p && p > mult) { mult = p; symbol = target; count = c; }
     }
-  });
+  }
+  LR.mult = mult;
+  LR.symbol = symbol;
+  LR.count = count;
+  return mult;
+}
+
+/** Linienauswertung für eine Folge von Symbolen (für Tests und Erklärungen). */
+export function lineResult(m, syms) {
+  const grid = [syms];
+  const mult = lineCore(m, grid, syms.map(() => 0));
+  return mult ? { mult, symbol: LR.symbol, count: LR.count } : null;
+}
+
+const WR = { count: 0, ways: 0 };
+/**
+ * 243 Wege: Symbol auf aufeinanderfolgenden Walzen ab Walze 1, egal in welcher Reihe.
+ * Jede Fundstelle zählt als ein Weg, ein Wild mit Multiplikator als so viele Wege.
+ * Liefert den Gewinn in Münzen (0 = kein Gewinn) und füllt WR.
+ */
+function waysCore(m, grid, sym) {
+  let ways = 1;
+  let n = 0;
+  for (let r = 0; r < m.reels; r++) {
+    let k = 0;
+    for (let row = 0; row < m.rows; row++) {
+      const s = grid[row][r];
+      if (s === sym) k += 1;
+      else {
+        const wm = m.wilds[s];
+        if (wm !== undefined) k += wm;
+      }
+    }
+    if (k === 0) break;
+    ways *= k;
+    n++;
+  }
+  const p = m.pays[sym][n];
+  WR.count = n;
+  WR.ways = ways;
+  return p ? p * ways : 0;
+}
+
+function scatterCount(m, grid) {
+  let c = 0;
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (grid[row][r] === m.scatter) c++;
+  return c;
+}
+
+function coinSum(m, grid) {
+  if (!m.coinValues) return 0;
+  let v = 0;
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) v += m.coinValues[grid[row][r]] || 0;
+  return v;
+}
+
+const minCache = new Map();
+function minCount(m, sym) {
+  const k = m.id + ':' + sym;
+  let v = minCache.get(k);
+  if (v === undefined) { v = Math.max(m.expandMin || 0, Math.min(...Object.keys(m.pays[sym]).map(Number))); minCache.set(k, v); }
+  return v;
+}
+
+/** Spezialsymbol (Piratenschatz): auf wie vielen Walzen liegt es, und was zahlt es ausgebreitet? */
+const EX = { reels: 0 };
+function expandCore(m, grid, sym) {
+  let n = 0;
+  for (let r = 0; r < m.reels; r++) {
+    for (let row = 0; row < m.rows; row++) if (grid[row][r] === sym) { n++; break; }
+  }
+  EX.reels = n;
+  const p = n >= minCount(m, sym) ? m.pays[sym][n] : 0;
+  return p ? p * m.lines.length : 0; // in Linieneinsätzen
+}
+
+const linesOrCoins = (m) => (m.ways ? m.coins : m.lines.length);
+
+/**
+ * Schnelle Bewertung in Vielfachen des Gesamteinsatzes, ohne Details.
+ * out.w = Gewinn (bei „collect“ ohne Multiplikator), out.c = Anzahl Scatter.
+ */
+function scoreInto(m, grid, mode, out) {
+  const F = m.feature;
+  const free = mode === 'free';
+  const unit = linesOrCoins(m);
+  let w = 0;
+  if (m.ways) {
+    for (const sym in m.pays) w += waysCore(m, grid, sym);
+  } else {
+    for (let li = 0; li < m.lines.length; li++) w += lineCore(m, grid, m.lines[li]);
+  }
+  w /= unit;
+  if (free && F.lineMult) w *= F.lineMult;
+  const c = scatterCount(m, grid);
+  if (!(free && F.type === 'collect') && m.scatterPays[c]) w += m.scatterPays[c];
+  if (free && F.type === 'coins') w += coinSum(m, grid);
+  out.w = w;
+  out.c = c;
+  return out;
+}
+
+// ---------------------------------------------------------------- Auswertung mit Details
+
+/**
+ * Gesamtauswertung eines Rasters bei Gesamteinsatz bet.
+ * mode 'free' wertet einen Freispiel-Spin aus; fs ist dann der Freispiel-Zustand.
+ */
+export function evaluate(m, grid, bet, mode = 'base', fs = null) {
+  const F = m.feature;
+  const free = mode === 'free';
+  const wins = [];
+  const scatterCells = [];
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (grid[row][r] === m.scatter) scatterCells.push([row, r]);
+  const sc = scatterCells.length;
+
+  let mult = 1;
+  let multAdd = 0;
+  if (free && F.type === 'collect') {
+    multAdd = sc;
+    mult = (fs ? fs.mult : 1) + multAdd;
+  }
+  if (free && F.lineMult) mult = F.lineMult;
+
+  let lineTotal = 0;
+  if (m.ways) {
+    const coin = bet / m.coins;
+    for (const sym of Object.keys(m.pays)) {
+      const v = waysCore(m, grid, sym);
+      if (!v) continue;
+      const cells = [];
+      for (let r = 0; r < WR.count; r++) {
+        for (let row = 0; row < m.rows; row++) {
+          const s = grid[row][r];
+          if (s === sym || isWild(m, s)) cells.push([row, r]);
+        }
+      }
+      const amount = Math.round(v * coin * mult);
+      lineTotal += amount;
+      wins.push({ symbol: sym, count: WR.count, ways: WR.ways, amount, cells });
+    }
+  } else {
+    const lineBet = bet / m.lines.length;
+    m.lines.forEach((rows, li) => {
+      const x = lineCore(m, grid, rows);
+      if (!x) return;
+      const amount = Math.round(x * lineBet * mult);
+      lineTotal += amount;
+      wins.push({ line: li, symbol: LR.symbol, count: LR.count, mult: x, amount, cells: rows.slice(0, LR.count).map((row, reel) => [row, reel]) });
+    });
+  }
+
+  const scatterPay = !(free && F.type === 'collect') && m.scatterPays[sc] ? m.scatterPays[sc] * bet : 0;
+
+  const coins = [];
+  let coinTotal = 0;
+  if (free && F.type === 'coins') {
+    for (let row = 0; row < m.rows; row++) {
+      for (let r = 0; r < m.reels; r++) {
+        const v = m.coinValues[grid[row][r]];
+        if (v) { coins.push({ cell: [row, r], value: v, amount: v * bet }); coinTotal += v * bet; }
+      }
+    }
+  }
+
+  let expanded = null;
+  if (free && F.type === 'expand' && fs && fs.special) {
+    const value = expandCore(m, grid, fs.special);
+    if (value) {
+      const reels = [];
+      for (let r = 0; r < m.reels; r++) if ([...Array(m.rows).keys()].some((row) => grid[row][r] === fs.special)) reels.push(r);
+      expanded = { symbol: fs.special, reels, count: reels.length, amount: Math.round((value * bet) / m.lines.length) };
+    }
+  }
+
+  const total = lineTotal + scatterPay + coinTotal + (expanded ? expanded.amount : 0);
+  const jackpot = m.jackpot.some(([s, n]) => wins.some((w) => w.symbol === s && w.count >= n) || (expanded && expanded.symbol === s && expanded.count >= n));
   const ratio = total / bet;
   const tier = jackpot ? 'jackpot' : ratio >= 30 ? 'mega' : ratio >= 10 ? 'big' : total > 0 ? 'win' : 'none';
-  return { wins, total, tier, jackpot };
+  const trigger = !free && sc >= 3 ? sc : 0;
+  const retrigger = free && F.retrigger && sc >= 3 ? F.retrigger : 0;
+  return {
+    wins, lineTotal, mult, multAdd, coins, coinTotal, expanded, total, tier, jackpot, trigger, retrigger,
+    scatter: { count: sc, cells: scatterCells, amount: scatterPay },
+  };
+}
+
+// ---------------------------------------------------------------- Freispiele
+
+/** Felder (von 8) auf dem Upgrade-Rad, die 20 statt 10 Freispiele bringen. */
+export function upgradeSegments(m, scatters) {
+  const keys = Object.keys(m.feature.upgrade).map(Number).filter((k) => k <= scatters);
+  return keys.length ? m.feature.upgrade[Math.max(...keys)] : 0;
+}
+
+/** Beschriftung des Upgrade-Rads: 8 Felder, die 20er gleichmäßig verteilt. */
+export function upgradeWheel(m, scatters) {
+  const n = upgradeSegments(m, scatters);
+  const big = m.feature.spins * 2;
+  const segs = Array(UPGRADE_SEGMENTS).fill(m.feature.spins);
+  for (let i = 0; i < n; i++) segs[Math.floor((i * UPGRADE_SEGMENTS) / n)] = big;
+  return segs;
+}
+
+export function startFeature(m, scatters, bet) {
+  return {
+    machine: m.id, bet, scatters, total: m.feature.spins, played: 0, mult: 1,
+    special: null, won: 0, upgraded: false, upgradeDone: false, retriggers: 0,
+  };
+}
+
+/** Upgrade-Rad drehen: gleichverteilt eines der 8 Felder. → Index des Feldes */
+export function rollUpgrade(m, fs, rand = randInt) {
+  const wheel = upgradeWheel(m, fs.scatters);
+  const idx = rand(wheel.length);
+  fs.total = Math.min(MAX_FREE_SPINS, wheel[idx]);
+  fs.upgraded = wheel[idx] > m.feature.spins;
+  fs.upgradeDone = true;
+  return idx;
+}
+
+/** Spezialsymbol für die Freispiele ziehen (nur „expand“). */
+export function pickSpecial(m, fs, rand = randInt) {
+  fs.special = m.specials[rand(m.specials.length)];
+  return fs.special;
+}
+
+/** Einen Freispiel-Spin ausführen und den Zustand fortschreiben. */
+export function playFreeSpin(m, fs, rand = randInt) {
+  const grid = spin(m, 'free', rand);
+  const res = evaluate(m, grid, fs.bet, 'free', fs);
+  fs.played++;
+  if (m.feature.type === 'collect') fs.mult += res.multAdd;
+  if (res.retrigger) {
+    const before = fs.total;
+    fs.total = Math.min(MAX_FREE_SPINS, fs.total + res.retrigger);
+    if (fs.total > before) fs.retriggers++;
+  }
+  fs.won += res.total;
+  return { grid, res };
+}
+
+export const featureLeft = (fs) => Math.max(0, fs.total - fs.played);
+
+/** Exakte Chance auf Freispiele (3+ Scatter) pro Spin im Grundspiel. */
+export function triggerChance(m) {
+  let dist = [1];
+  for (const s of strips(m, 'base')) {
+    const L = s.length;
+    let n = 0;
+    for (let i = 0; i < L; i++) {
+      for (let r = 0; r < m.rows; r++) if (s[(i + r) % L] === m.scatter) { n++; break; }
+    }
+    const p = n / L;
+    const nd = Array(dist.length + 1).fill(0);
+    dist.forEach((q, i) => { nd[i] += q * (1 - p); nd[i + 1] += q * p; });
+    dist = nd;
+  }
+  return dist.slice(3).reduce((a, b) => a + b, 0);
+}
+
+// ---------------------------------------------------------------- Exakte Auszahlungsquote
+
+/** Erwartete Zahl gespielter Freispiele mit Nachschlag (jeder Spin: Chance q auf +add), gedeckelt. */
+export function expectedSpins(start, q, add, cap = MAX_FREE_SPINS) {
+  let dist = new Map();
+  for (const [n, p] of start) dist.set(Math.min(cap, n), (dist.get(Math.min(cap, n)) || 0) + p);
+  let e = 0;
+  for (let k = 1; k <= cap; k++) {
+    const next = new Map();
+    for (const [a, p] of dist) {
+      if (a < k) continue;
+      e += p;
+      const up = Math.min(cap, a + add);
+      next.set(up, (next.get(up) || 0) + p * q);
+      next.set(a, (next.get(a) || 0) + p * (1 - q));
+    }
+    dist = next;
+  }
+  return e;
+}
+
+function enumerate(m, mode, visit) {
+  const S = strips(m, mode);
+  const grid = Array.from({ length: m.rows }, () => new Array(m.reels));
+  const rec = (r) => {
+    if (r === m.reels) { visit(grid); return; }
+    const strip = S[r];
+    const L = strip.length;
+    for (let stop = 0; stop < L; stop++) {
+      for (let row = 0; row < m.rows; row++) grid[row][r] = strip[(stop + row) % L];
+      rec(r + 1);
+    }
+  };
+  rec(0);
+  return S.reduce((a, s) => a * s.length, 1);
 }
 
 /**
- * Exakte Auszahlungsquote (RTP): Jede Linie sieht auf jeder Walze ein Symbol mit der
- * Häufigkeit des Walzenbands, die Walzen sind unabhängig. Da alle Linien gleich verteilt
- * sind, ist die Quote = Erwartungswert einer Linie in Linieneinsätzen.
+ * Exakte Auszahlungsquote: jede Stopp-Kombination der Walzen ist gleich wahrscheinlich und
+ * wird einmal ausgewertet – im Grundspiel und in den Freispielen. Der Wert der Freispiele
+ * ergibt sich daraus exakt (Spins sind unabhängig; Multiplikator und Nachschlag werden
+ * eingerechnet). Dauert je nach Automat einige Sekunden.
  */
-export function exactRTP() {
-  const probs = STRIPS.map((strip) => {
-    const p = {};
-    for (const s of SYMBOLS) p[s] = strip.filter((x) => x === s).length / strip.length;
-    return p;
+export function exactStats(m) {
+  const F = m.feature;
+  const out = { w: 0, c: 0 };
+  let baseW = 0;
+  let hits = 0;
+  const trig = {};
+  const nBase = enumerate(m, 'base', (g) => {
+    scoreInto(m, g, 'base', out);
+    baseW += out.w;
+    if (out.w > 0) hits++;
+    if (out.c >= 3) trig[out.c] = (trig[out.c] || 0) + 1;
   });
-  let ev = 0;
-  let hit = 0;
-  const syms = [];
-  const rec = (reel, prob) => {
-    if (reel === 5) {
-      const r = lineResult(syms);
-      if (r) { ev += prob * r.mult; hit += prob; }
-      return;
+
+  let fw = 0; let fc = 0; let fwc = 0; let fre = 0;
+  const fexp = {};
+  if (F.type === 'expand') for (const s of m.specials) fexp[s] = 0;
+  const nFree = enumerate(m, 'free', (g) => {
+    scoreInto(m, g, 'free', out);
+    fw += out.w;
+    fc += out.c;
+    fwc += out.w * out.c;
+    if (out.c >= 3) fre++;
+    if (F.type === 'expand') for (const s of m.specials) fexp[s] += expandCore(m, g, s) / m.lines.length;
+  });
+
+  const Ew = fw / nFree;
+  const Ec = fc / nFree;
+  const Ewc = fwc / nFree;
+  const q = fre / nFree;
+  const Eexp = F.type === 'expand' ? m.specials.reduce((a, s) => a + fexp[s] / nFree, 0) / m.specials.length : 0;
+
+  const feature = {};
+  let featureRtp = 0;
+  let pTrigger = 0;
+  for (const [k, n] of Object.entries(trig)) {
+    const p = n / nBase;
+    const u = upgradeSegments(m, Number(k)) / UPGRADE_SEGMENTS;
+    const N1 = F.spins;
+    const N2 = Math.min(MAX_FREE_SPINS, F.spins * 2);
+    let ev;
+    if (F.type === 'collect') {
+      const EN = (1 - u) * N1 + u * N2;
+      const ET = (1 - u) * ((N1 * (N1 - 1)) / 2) + u * ((N2 * (N2 - 1)) / 2);
+      ev = EN * (Ew + Ewc) + Ew * Ec * ET;
+    } else {
+      const spins = expectedSpins([[N1, 1 - u], [N2, u]], F.retrigger ? q : 0, F.retrigger || 0);
+      ev = spins * (Ew + Eexp);
     }
-    for (const s of SYMBOLS) {
-      const p = probs[reel][s];
-      if (p === 0) continue;
-      syms[reel] = s;
-      rec(reel + 1, prob * p);
-    }
+    feature[k] = ev;
+    featureRtp += p * ev;
+    pTrigger += p;
+  }
+  return {
+    rtp: baseW / nBase + featureRtp,
+    baseRtp: baseW / nBase,
+    featureRtp,
+    hitRate: hits / nBase,
+    pTrigger,
+    triggerEvery: pTrigger ? 1 / pTrigger : Infinity,
+    featureValue: feature,
+    freeSpin: { Ew, Ec, Ewc, q, Eexp },
+    combos: { base: nBase, free: nFree },
   };
-  rec(0, 1);
-  return { rtp: ev, lineHit: hit };
 }
+
+/** Für Tests: schnelle Bewertung (Vielfache des Einsatzes) eines Rasters. */
+export function score(m, grid, mode = 'base') {
+  return { ...scoreInto(m, grid, mode, { w: 0, c: 0 }) };
+}
+export { expandCore };
