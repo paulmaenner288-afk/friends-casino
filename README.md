@@ -83,5 +83,6 @@ Den Link zur GitHub-Pages-Seite an Freunde schicken – fertig.
   `INSERT INTO gifts (id, pid, amount, message, sender, created) VALUES ('g-…', '<Spieler-ID>', 50000, 'Nachricht', 'Paul', <Zeit in ms>);`
   Beim nächsten Öffnen holt die App offene Geschenke ab. Der Server löst jedes Geschenk genau einmal ein
   (`redeemed` wird nur gesetzt, wenn es noch leer ist), erst danach gibt es die Chips und den Dialog mit der Nachricht.
+  Geschenke mit einer ID „p-…“ hat ein Spieler von seinem Guthaben geschickt; der Dialog zeigt dann „Von <Name>“.
 - Freundschaften liegen auf dem Server. Eine Anfrage muss angenommen werden; der eigene Freundes-Link enthält einen
   Code, mit dem man sofort befreundet ist. Entfernen gilt für beide Seiten.

@@ -264,6 +264,9 @@ export function receiveGift(g) {
   return give(Math.min(10000000, Math.floor(g.amount)), { hold: true });
 }
 
+/** Absender im Geschenk-Dialog: von einem Spieler gesendet (ID „p-…“) oder vom Casino. */
+export const giftFrom = (g) => (g && typeof g.id === 'string' && g.id.startsWith('p-') && g.sender ? `Von ${g.sender}` : 'Vom Friends Casino');
+
 export function release(n) {
   held = Math.max(0, held - n);
   emit('chips', shownChips());

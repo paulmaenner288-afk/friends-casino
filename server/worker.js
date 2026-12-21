@@ -21,6 +21,10 @@
 //   POST /api/admin               Body { password } → { ok: true } | 403 | 503 (noch kein Passwort)
 //   POST /api/admin/setup         Header X-Player + X-Token, Body { password }: legt das Passwort einmalig fest
 //                                 (409, wenn schon eins existiert). Gespeichert wird nur Salz + PBKDF2-Hash.
+//   POST /api/admin/send          Header X-Player + X-Token, Body { password, id, to, amount, message }:
+//                                 Chips an einen Spieler senden – nur der Besitzer des Admin-Passworts.
+//                                 Legt ein Geschenk an (id „p-…“), der Empfänger löst es beim nächsten Öffnen ein.
+//   GET  /api/admin/sent          Header X-Player + X-Token (nur Besitzer) → { sent: [...] }  zuletzt gesendet
 //
 // Freundschaften (alle mit Header X-Player + X-Token):
 //   GET    /api/friendships          → { friends: [ids], incoming: [{ id, name, created }], outgoing: [...] }
@@ -1089,6 +1093,51 @@ async function adminSetup(db, me, request) {
   return json(200, { ok: true });
 }
 
+// ---------------------------------------------------------------- Chips senden (nur Admin-Besitzer)
+
+const SEND_ID_RE = /^p-[a-z0-9]{16}$/;
+const MSG_MAX = 300;
+const cleanMsg = (t) => (typeof t === 'string' ? [...t.replace(/[\u0000-\u001f\u007f<>]/g, ' ').replace(/\s+/g, ' ').trim()].slice(0, MSG_MAX).join('') : '');
+const adminOwner = async (db, me) => {
+  const row = await db.prepare('SELECT salt, hash, owner FROM admin WHERE id = 1').first();
+  return row && row.owner === me.id ? row : null;
+};
+
+/** Chips an einen anderen Spieler senden: Besitzer + Passwort. Die App bucht sie danach beim Sender ab. */
+async function adminSend(db, me, request) {
+  const row = await adminOwner(db, me);
+  if (!row) return json(403, { error: 'owner' });
+  const body = await readBody(request);
+  const given = adminPassword(body);
+  if (!given || given.length > 200 || (await pbkdf2(given, row.salt)) !== row.hash) {
+    await new Promise((r) => setTimeout(r, 800));
+    return json(403, { error: 'password' });
+  }
+  const { id, to, amount } = body;
+  if (!matches(SEND_ID_RE, id)) return json(400, { error: 'id' });
+  if (!matches(ID_RE, to) || to === me.id) return json(400, { error: 'to' });
+  if (!Number.isInteger(amount) || amount < 1 || amount > GIFT_MAX) return json(400, { error: 'amount' });
+  const target = await db.prepare('SELECT id, name FROM players WHERE id = ?').bind(to).first();
+  if (!target) return json(404, { error: 'unknown' });
+  const res = await db.prepare('INSERT OR IGNORE INTO gifts (id, pid, amount, message, sender, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(id, to, amount, cleanMsg(body.message), me.name, Date.now()).run();
+  if (!res.meta || res.meta.changes !== 1) {
+    const old = await db.prepare('SELECT pid, amount FROM gifts WHERE id = ?').bind(id).first();
+    if (!old || old.pid !== to || old.amount !== amount) return json(409, { error: 'exists' });
+  }
+  return json(200, { ok: true, id, to: { id: target.id, name: target.name }, amount });
+}
+
+/** Zuletzt gesendete Chips (nur für den Besitzer). */
+async function adminSent(db, me) {
+  if (!(await adminOwner(db, me))) return json(403, { error: 'owner' });
+  const { results } = await db.prepare(
+    `SELECT g.id, g.amount, g.message, g.created, g.redeemed, p.name FROM gifts g LEFT JOIN players p ON p.id = g.pid
+     WHERE g.id LIKE 'p-%' ORDER BY g.created DESC LIMIT 15`,
+  ).all();
+  return json(200, { sent: results.map((g) => ({ id: g.id, name: g.name || '?', amount: g.amount, message: g.message, created: g.created, redeemed: g.redeemed })) });
+}
+
 // ---------------------------------------------------------------- Geschenke
 
 const GIFT_MAX = 10000000;
@@ -1127,6 +1176,11 @@ export default {
         const me = await auth(env.DB, request);
         if (!me) return json(403, { error: 'token' });
         return await adminSetup(env.DB, me, request);
+      }
+      if ((pathname === '/api/admin/send' && request.method === 'POST') || (pathname === '/api/admin/sent' && request.method === 'GET')) {
+        const me = await auth(env.DB, request);
+        if (!me) return json(403, { error: 'token' });
+        return pathname === '/api/admin/send' ? await adminSend(env.DB, me, request) : await adminSent(env.DB, me);
       }
 
       if (pathname === '/api/duels' || pathname.startsWith('/api/duel')) {

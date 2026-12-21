@@ -151,7 +151,7 @@ export async function giftFlow(g, chips) {
     cls: 'modal--gift',
     body: el('div.gift',
       el('div.gift__box', { 'aria-hidden': 'true' }, '🎁'),
-      el('p.gift__from', 'Vom Friends Casino'),
+      el('p.gift__from', st.giftFrom(g)),
       el('div.gift__amount', '+', num, el('small', ' Chips')),
       g.message ? el('blockquote.gift__msg', g.message) : null),
     actions: [{ label: 'Danke! 💛', cls: 'btn--gold' }],

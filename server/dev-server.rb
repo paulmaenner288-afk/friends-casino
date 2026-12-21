@@ -370,6 +370,50 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     json(res, 404, { error: 'not found' })
   end
 
+  # Chips senden (nur Besitzer des Admin-Passworts) – wie im Worker.
+  def admin_send(req, res)
+    me = auth(req)
+    return json(res, 403, { error: 'token' }) unless me
+    row = admin_row
+    return json(res, 403, { error: 'owner' }) unless row && row['owner'] == me['id']
+    b = body_of(req) || {}
+    given = b['password'].to_s
+    if given.empty? || given.length > 200 || pbkdf2(given, row['salt']) != row['hash']
+      sleep 0.8
+      return json(res, 403, { error: 'password' })
+    end
+    id, to, amount = b['id'], b['to'], b['amount']
+    return json(res, 400, { error: 'id' }) unless id.is_a?(String) && /\Ap-[a-z0-9]{16}\z/.match?(id)
+    return json(res, 400, { error: 'to' }) unless to.is_a?(String) && ID_RE.match?(to) && to != me['id']
+    return json(res, 400, { error: 'amount' }) unless amount.is_a?(Integer) && amount.between?(1, 10_000_000)
+    msg = b['message'].is_a?(String) ? b['message'].gsub(/[\u0000-\u001f\u007f<>]/, ' ').gsub(/\s+/, ' ').strip[0, 300] : ''
+    LOCK.synchronize do
+      target = DB[to]
+      return json(res, 404, { error: 'unknown' }) unless target
+      old = GIFTS.find { |g| g['id'] == id }
+      if old
+        return json(res, 409, { error: 'exists' }) unless old['pid'] == to && old['amount'] == amount
+      else
+        GIFTS << { 'id' => id, 'pid' => to, 'amount' => amount, 'message' => msg, 'sender' => me['name'], 'created' => now_ms, 'redeemed' => nil }
+        persist_gifts
+      end
+      return json(res, 200, { ok: true, id: id, to: { id: to, name: target['name'] }, amount: amount })
+    end
+  end
+
+  def admin_sent(req, res)
+    me = auth(req)
+    return json(res, 403, { error: 'token' }) unless me
+    row = admin_row
+    return json(res, 403, { error: 'owner' }) unless row && row['owner'] == me['id']
+    list = LOCK.synchronize do
+      GIFTS.select { |g| g['id'].to_s.start_with?('p-') }.sort_by { |g| -g['created'].to_i }.first(15).map do |g|
+        { id: g['id'], name: (DB[g['pid']] || {})['name'] || '?', amount: g['amount'], message: g['message'], created: g['created'], redeemed: g['redeemed'] }
+      end
+    end
+    json(res, 200, { sent: list })
+  end
+
   def do_DELETE(req, res)
     return friendships_route(req, res) if req.path.start_with?('/api/friendships/')
     json(res, 404, { error: 'not found' })
@@ -387,6 +431,7 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     return poker_route(req, res) if path == '/api/poker' || path.start_with?('/api/poker/')
     return json(res, 200, { set: !admin_row.nil? }) if path == '/api/admin'
     return gifts_route(req, res) if path == '/api/gifts'
+    return admin_sent(req, res) if path == '/api/admin/sent'
     if path == '/api/friends'
       ids = req.query['ids'].to_s.split(',').select { |i| ID_RE.match?(i) }.uniq.first(60)
       list = LOCK.synchronize { ids.map { |i| DB[i] }.compact.map { |p| public_row(p) } }
@@ -412,6 +457,7 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     return friendships_route(req, res) if req.path.start_with?('/api/friendships')
     return poker_route(req, res) if req.path == '/api/poker' || req.path.start_with?('/api/poker/')
     return gifts_route(req, res) if req.path.start_with?('/api/gifts/')
+    return admin_send(req, res) if req.path == '/api/admin/send'
     if req.path == '/api/admin'
       row = admin_row
       return json(res, 503, { error: 'not-set' }) unless row

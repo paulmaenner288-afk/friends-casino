@@ -50,6 +50,9 @@ export function initSync() {
  */
 export function pull(force = false) {
   if (pulling) return pulling;
+  // Ohne Spieler direkt zurück: sonst liefe finally (pulling = null) vor der Zuweisung unten,
+  // und jeder spätere Abgleich bekäme für immer dieses alte „none“ (neue Spieler blieben offline).
+  if (!st.player()) { pulled = true; return Promise.resolve('none'); }
   pulling = (async () => {
     const S = st.player();
     if (!S) { pulled = true; return 'none'; }
@@ -291,6 +294,36 @@ export async function createDuel(duel) {
 export async function answerDuel(id, body) {
   await push();
   return call(`/duel/${encodeURIComponent(id)}`, { method: 'PUT', body });
+}
+
+// ---------- Chips senden (nur das Konto, das das Admin-Passwort festgelegt hat; Passwort prüft der Server)
+const ALNUM = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const sendId = () => `p-${[...crypto.getRandomValues(new Uint8Array(16))].map((b) => ALNUM[b % 36]).join('')}`;
+
+/**
+ * Chips an einen Spieler senden. Dieselbe ID bei der Wiederholung → kann nicht doppelt ankommen.
+ * → { ok: true, name } | { error: 'password' | 'owner' | 'unknown' | 'offline' | … }
+ */
+export async function sendChips({ to, amount, message, password }) {
+  const id = sendId();
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const r = await call('/admin/send', { method: 'POST', body: { password, id, to, amount, message } });
+      return { ok: true, name: r.to && r.to.name };
+    } catch (e) {
+      if (e.status) return { error: e.message };
+    }
+  }
+  return { error: 'offline' };
+}
+
+/** Zuletzt gesendet → [..] | 'owner' (nicht das Admin-Konto) | null (offline) */
+export async function fetchSent() {
+  try {
+    return (await call('/admin/sent')).sent || [];
+  } catch (e) {
+    return e.status === 403 && e.message === 'owner' ? 'owner' : null;
+  }
 }
 
 /** Ist schon ein Admin-Passwort festgelegt? → true | false | null (offline) */
