@@ -3,7 +3,8 @@
 import { el, $, $$, fmt, cleanName } from './util.js';
 import * as st from './state.js';
 import { checkAchievements } from './achievements.js';
-import { initSync, push, fetchSave, onSync } from './sync.js';
+import { initSync, push, onSync } from './sync.js';
+import { receive, receiveBox, takeNotice } from './transfer.js';
 import { sfx, unlockAudio, isMuted, setMuted, onMute } from './audio.js';
 import { injectDefs } from './symbols.js';
 import { toast, confetti, coinRain, countUp } from './fx.js';
@@ -78,8 +79,10 @@ async function route() {
   const [path, ...rest] = hash.split('/');
 
   if (path === 'uebertragen') {
-    await handleTransfer(rest.join('/'));
+    // Erst zur Startseite (dort erscheint ggf. die Anmeldung), dann den Stand anbieten.
+    const code = rest.join('/');
     location.replace('#/');
+    await receive(code);
     return;
   }
   if (path === 'freund') {
@@ -259,34 +262,11 @@ function onboarding() {
   el('div.field', el('span', 'Deine Farbe'), swatches),
   err,
   btn,
-  el('p.welcome__hint', 'Spielst du schon auf einem anderen Gerät? Dort unter Profil → „Auf anderem Gerät spielen“ den Link öffnen.'));
+  el('details.welcome__xfer',
+    el('summary', '📲 Ich spiele schon auf einem anderen Gerät'),
+    el('p.welcome__hint', 'Dort unter Profil → „Auf anderem Gerät spielen“ den QR-Code scannen – oder den Link kopieren und hier einfügen:'),
+    receiveBox({ compact: true })));
   const dlg = modal({ body: form, dismissable: false, cls: 'modal--welcome' });
-}
-
-// ---------------------------------------------------------------- Geräte-Wechsel
-
-async function handleTransfer(code) {
-  const [id, token] = code.split('.');
-  if (!id || !token) { toast('Der Link ist unvollständig.', 'warn'); return; }
-  try {
-    const data = await fetchSave(id, token);
-    const save = data.save || {};
-    const me = st.player();
-    if (me && me.id === id) { toast('Das ist schon dein Spielstand auf diesem Gerät.', 'info'); return; }
-    const ok = await confirmDialog(
-      `Spielstand von „${save.name || data.name}“ mit ${fmt((save.chips || 0) + (save.table || 0))} Chips auf dieses Gerät holen?${me ? ` Der Stand von „${me.name}“ auf diesem Gerät wird dabei ersetzt.` : ''}`,
-      { ok: 'Übernehmen', title: 'Spielstand übernehmen' },
-    );
-    if (!ok) return;
-    $$('.modal--welcome').forEach((m) => m.closest('.modal-backdrop')?.remove());
-    st.adopt({ ...save, name: save.name || data.name }, id, token);
-    shown = 0;
-    renderBalance(st.shownChips());
-    paintPlayer();
-    toast(`Willkommen zurück, ${st.player().name}!`, 'win');
-  } catch (e) {
-    toast(e.message === 'code' ? 'Dieser Link ist ungültig.' : 'Server nicht erreichbar – versuch es gleich noch mal.', 'warn', 4000);
-  }
 }
 
 // ---------------------------------------------------------------- Start
@@ -328,6 +308,8 @@ function start() {
     if (s === 'name-taken') toast('Dein Spielername ist schon vergeben. Bitte ändere ihn im Profil.', 'warn', 6000);
   });
   initSync();
+  const note = takeNotice();
+  if (note) setTimeout(() => toast(note, 'win', 5000), 500);
   document.addEventListener('pointerdown', unlockAudio, { passive: true });
   document.addEventListener('keydown', unlockAudio);
   addEventListener('hashchange', route);

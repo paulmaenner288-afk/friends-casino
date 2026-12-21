@@ -9,6 +9,13 @@ let status = 'idle'; // idle | online | offline | name-taken
 let timer = null;
 let inflight = false;
 let again = false;
+// Erst den Stand vom Server holen (anderes Gerät war vielleicht neuer), dann erst hochladen.
+let pulled = false;
+let pulling = null;
+let waiting = false;
+let firstPull = true;
+// Zuletzt erfolgreich hochgeladene Stand-Nummer: denselben Stand nicht noch einmal schicken.
+let sentRev = -1;
 const listeners = new Set();
 
 export const syncStatus = () => status;
@@ -30,10 +37,60 @@ export function initSync() {
   st.on('save', () => schedule());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') push(true);
+    else if (pulled) { pulled = false; pull(); }
   });
-  addEventListener('online', () => schedule(200));
-  setInterval(() => { if (status === 'offline') schedule(0); }, 60000);
-  schedule(300);
+  addEventListener('online', () => (pulled ? schedule(200) : pull()));
+  setInterval(() => { if (!pulled) pull(); else if (status === 'offline') schedule(0); }, 60000);
+  pull();
+}
+
+/**
+ * Stand vom Server holen. Ist er neuer (anderes Gerät hat weitergespielt), wird er übernommen
+ * und die Seite neu geladen. force: immer übernehmen (Server hat unseren Stand abgelehnt).
+ */
+export function pull(force = false) {
+  if (pulling) return pulling;
+  pulling = (async () => {
+    const S = st.player();
+    if (!S) { pulled = true; return 'none'; }
+    // Beim ersten Abgleich zählt der Stand beim Laden (Aufräumarbeiten beim Start ändern ihn schon).
+    const base = firstPull ? st.loadedRev() : S.rev;
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 8000);
+    try {
+      const res = await fetch(url(`/player/${S.id}`), { headers: { 'X-Token': S.token }, cache: 'no-store', signal: ctrl.signal });
+      if (res.status === 404 || res.status === 403) { pulled = true; firstPull = false; return 'unknown'; }
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      firstPull = false;
+      const remote = data.save;
+      if (remote && remote.id === S.id && (force || (remote.rev || 0) > base)) {
+        st.adopt({ ...remote, name: remote.name || data.name }, S.id, S.token);
+        try { sessionStorage.setItem('friendsCasino.notice', 'Dein neuester Spielstand vom anderen Gerät ist geladen.'); } catch { /* egal */ }
+        location.reload();
+        return 'adopted';
+      }
+      pulled = true;
+      if (status !== 'name-taken') setStatus('online');
+      return 'same';
+    } catch {
+      setStatus('offline');
+      return 'offline';
+    } finally {
+      clearTimeout(t);
+      pulling = null;
+      if (pulled && waiting) { waiting = false; schedule(0); }
+    }
+  })();
+  return pulling;
+}
+
+/** Konto wurde vom Casino entfernt: Stand auf diesem Gerät vergessen, neu anmelden. */
+function gone() {
+  st.forget();
+  try { sessionStorage.setItem('friendsCasino.notice', 'Dieses Konto wurde aus dem Casino entfernt. Du kannst dich neu anmelden.'); } catch { /* egal */ }
+  location.replace('#/');
+  location.reload();
 }
 
 export function schedule(ms = 2500) {
@@ -45,9 +102,16 @@ export function schedule(ms = 2500) {
 export async function push(keepalive = false) {
   const S = st.player();
   if (!S) return 'offline';
+  if (!pulled) {
+    waiting = true;
+    if (!pulling) pull();
+    return 'busy';
+  }
   if (inflight) { again = true; return 'busy'; }
+  if (S.rev === sentRev && status === 'online') return 'ok';
   inflight = true;
   clearTimeout(timer);
+  const rev = S.rev;
   try {
     const res = await fetch(url(`/player/${S.id}`), {
       method: 'PUT',
@@ -56,7 +120,10 @@ export async function push(keepalive = false) {
       keepalive,
     });
     if (res.status === 409) { setStatus('name-taken'); return 'name-taken'; }
+    if (res.status === 412) { pulled = false; pull(true); return 'stale'; }
+    if (res.status === 410) { gone(); return 'gone'; }
     if (!res.ok) throw new Error(String(res.status));
+    sentRev = rev;
     setStatus('online');
     return 'ok';
   } catch {

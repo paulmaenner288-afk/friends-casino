@@ -123,6 +123,7 @@ export function normalize(raw) {
   s.dailyCount ||= 0;
   s.lastRescue ||= 0;
   s.created ||= Date.now();
+  s.rev = Number.isFinite(s.rev) && s.rev > 0 ? Math.floor(s.rev) : 0;
   s.profile = cleanProfile(s.profile);
   return s;
 }
@@ -154,6 +155,7 @@ export function setProfile(patch) {
 /** Zähler, die Freunde im Profil sehen (Poker, Blackjack, Jackpots …). */
 const PUBLIC_COUNTERS = ['pokerPots', 'foldWins', 'allinWins', 'monster', 'mpHands', 'mpPots', 'blackjacks', 'jackpots', 'bigWins', 'freeSpins'];
 
+let loadRev = 0;
 export function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -161,13 +163,23 @@ export function load() {
   } catch {
     S = null;
   }
+  loadRev = S ? S.rev : 0;
   return S;
+}
+/** Stand-Nummer beim Laden (für den Abgleich mit anderen Geräten). */
+export const loadedRev = () => loadRev;
+
+/** Spielstand auf diesem Gerät vergessen (Konto wurde entfernt). */
+export function forget() {
+  S = null;
+  try { localStorage.removeItem(KEY); } catch { /* egal */ }
 }
 
 export function save() {
   if (!S) return;
   ensureDay();
   S.saved = Date.now();
+  S.rev = (S.rev || 0) + 1;
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* voll */ }
   emit('save', S);
 }

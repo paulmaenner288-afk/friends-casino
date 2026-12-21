@@ -417,6 +417,16 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     LOCK.synchronize do
       existing = DB[id]
       return json(res, 403, { error: 'token' }) if existing && existing['token'] != hash
+      save_in = body['save'].is_a?(Hash) ? body['save'] : {}
+      rev = save_in['rev'].is_a?(Integer) ? save_in['rev'] : nil
+      old_rev = existing && existing['save'].is_a?(Hash) && existing['save']['rev'].is_a?(Integer) ? existing['save']['rev'] : nil
+      if existing && rev && old_rev && rev <= old_rev
+        return json(res, 200, { ok: true }) if rev == old_rev && save_in['saved'] == existing['save']['saved']
+        return json(res, 412, { error: 'stale' })
+      end
+      now_ms = (Time.now.to_f * 1000).to_i
+      born = save_in['created'].is_a?(Numeric) ? save_in['created'] : now_ms
+      return json(res, 410, { error: 'gone' }) if !existing && born < now_ms - 6 * 3_600_000
       taken = DB.values.find { |p| p['id'] != id && p['name'].downcase == name.downcase }
       return json(res, 409, { error: 'name-taken' }) if taken
       now = (Time.now.to_f * 1000).to_i

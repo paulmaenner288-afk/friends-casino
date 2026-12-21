@@ -79,6 +79,111 @@ function noise(dur, { vol = 0.2, at = 0, freq = 2000, q = 1, type = 'bandpass', 
 
 const NOTES = { C5: 523.25, D5: 587.33, E5: 659.25, F5: 698.46, G5: 783.99, A5: 880, B5: 987.77, C6: 1046.5, E6: 1318.5, G6: 1568, C4: 261.63, G4: 392, E4: 329.63 };
 
+// ---------- Walzen: weiches Surren, leise Spieluhr-Melodie und warmer Stopp-Klang.
+// Jeder Automat hat seine eigene Tonleiter (Halbtöne über C4), damit er auch anders klingt.
+const hz = (semi) => 261.63 * 2 ** (semi / 12);
+const REEL_SOUND = {
+  fortune: { notes: [12, 14, 16, 19, 21, 24], wave: 'triangle', bell: 0.3 }, // C-Dur, hell und freundlich
+  pirates: { notes: [9, 12, 14, 16, 19, 21], wave: 'triangle', bell: 0 }, // a-Moll, Seemannslied
+  gems: { notes: [19, 21, 24, 26, 28, 31], wave: 'sine', bell: 0.55 }, // hoch und gläsern
+  neon: { notes: [12, 15, 17, 19, 22, 24], wave: 'square', bell: 0, vol: 0.4 }, // Retro-Konsole
+  space: { notes: [12, 14, 16, 18, 20, 22, 24], wave: 'sine', bell: 0.4, detune: 8 }, // schwebende Ganztöne
+  west: { notes: [7, 9, 12, 14, 16, 19], wave: 'triangle', bell: 0, twang: true }, // Banjo-Zupfer
+  ocean: { notes: [5, 9, 12, 14, 16, 21], wave: 'sine', bell: 0.25 }, // F-Dur, weich wie Wasser
+};
+
+function chime(freq, { at = 0, vol = 0.05, dur = 0.32, wave = 'sine', bell = 0, detune = 0, twang = false } = {}) {
+  tone(freq, dur, { type: wave, vol, at, attack: 0.008, detune, slide: twang ? freq * 0.985 : null });
+  if (bell) tone(freq * 2.76, dur * 0.45, { type: 'sine', vol: vol * bell, at, attack: 0.004 });
+}
+
+/**
+ * Klang für einen Walzen-Dreh. Gibt { land(i), end() } zurück:
+ * land(i) beim Stopp von Walze i, end() wenn alle stehen.
+ */
+export function reelSpin(id, { reels = 5, free = false } = {}) {
+  const fl = REEL_SOUND[id] || REEL_SOUND.fortune;
+  const shift = free ? 7 : 0;
+  const mvol = 0.045 * (fl.vol || 1);
+  let whir = null;
+  let left = reels;
+  if (ready()) {
+    // Surren: gefiltertes Rauschen, leicht pulsierend wie vorbeiziehende Symbole.
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    src.loop = true;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 650;
+    lp.Q.value = 0.7;
+    const am = ctx.createGain();
+    am.gain.value = 0.7;
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = free ? 15 : 11;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.3;
+    lfo.connect(depth);
+    depth.connect(am.gain);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, t);
+    env.gain.exponentialRampToValueAtTime(0.09, t + 0.2);
+    src.connect(lp);
+    lp.connect(am);
+    am.connect(env);
+    env.connect(master);
+    src.start(t, Math.random() * 0.5);
+    lfo.start(t);
+    whir = { src, lp, env, lfo };
+    // Sanfter Anlauf: zwei Töne nach oben.
+    chime(hz(fl.notes[0] + shift - 12), { vol: 0.07, dur: 0.25, wave: 'sine' });
+    chime(hz(fl.notes[2] + shift - 12), { vol: 0.06, dur: 0.3, wave: 'sine', at: 0.08 });
+  }
+  // Spieluhr: Zufallsweg durch die Tonleiter, mit kleinen Pausen.
+  let idx = 2;
+  let step = 0;
+  const melody = setInterval(() => {
+    step++;
+    if (step % 4 === 0) return;
+    idx = Math.max(0, Math.min(fl.notes.length - 1, idx + (Math.random() < 0.5 ? -1 : 1) * (Math.random() < 0.25 ? 2 : 1)));
+    chime(hz(fl.notes[idx] + shift), { vol: mvol, dur: 0.26, wave: fl.wave, bell: fl.bell, detune: fl.detune ? (Math.random() - 0.5) * fl.detune : 0, twang: fl.twang });
+  }, free ? 100 : 130);
+  let done = false;
+  function fade(after) {
+    if (!whir || !ctx) return;
+    const t = ctx.currentTime;
+    whir.env.gain.cancelScheduledValues(t);
+    whir.env.gain.setTargetAtTime(0.0001, t, after);
+    whir.src.stop(t + after * 6);
+    whir.lfo.stop(t + after * 6);
+    whir = null;
+  }
+  return {
+    land(i = 0) {
+      left = Math.max(0, left - 1);
+      // Warmes „Tock“ + ein Glockenton, die Stopps ergeben zusammen einen Akkord nach oben.
+      tone(150, 0.12, { type: 'sine', vol: 0.32, slide: 85 });
+      noise(0.04, { vol: 0.07, freq: 1400, q: 0.8 });
+      const n = fl.notes;
+      const k = (i * 2) % n.length;
+      const oct = Math.floor((i * 2) / n.length) * 12;
+      chime(hz(n[k] + oct + shift), { vol: 0.08, dur: 0.45, wave: 'sine', bell: Math.max(0.2, fl.bell), at: 0.01 });
+      if (whir && ctx) {
+        const t = ctx.currentTime;
+        whir.env.gain.setTargetAtTime(Math.max(0.0001, 0.09 * (left / reels)), t, 0.05);
+        whir.lp.frequency.setTargetAtTime(300 + 350 * (left / reels), t, 0.08);
+      }
+      if (left === 0) this.end();
+    },
+    end() {
+      if (done) return;
+      done = true;
+      clearInterval(melody);
+      fade(0.04);
+    },
+  };
+}
+
 export const sfx = {
   click() { tone(900, 0.05, { type: 'triangle', vol: 0.12 }); },
   chip() {
@@ -89,7 +194,7 @@ export const sfx = {
   chips() { for (let i = 0; i < 4; i++) { tone(2200 + i * 300, 0.06, { type: 'triangle', vol: 0.07, at: i * 0.045 }); noise(0.04, { vol: 0.08, freq: 6000, q: 4, at: i * 0.045 }); } },
   card() { noise(0.12, { vol: 0.35, freq: 3000, q: 0.8, sweep: 900 }); },
   flip() { noise(0.08, { vol: 0.3, freq: 1800, q: 1.5, sweep: 4000 }); tone(500, 0.05, { type: 'triangle', vol: 0.05 }); },
-  reelTick() { tone(180 + Math.random() * 60, 0.03, { type: 'square', vol: 0.04 }); },
+  reelTick() { tone(620 + Math.random() * 80, 0.035, { type: 'triangle', vol: 0.05 }); },
   reelStop(i = 0) { tone(140 - i * 8, 0.12, { type: 'sine', vol: 0.4, slide: 70 }); noise(0.06, { vol: 0.15, freq: 900, q: 2 }); },
   spinStart() { tone(220, 0.25, { type: 'sawtooth', vol: 0.06, slide: 660 }); },
   win() {

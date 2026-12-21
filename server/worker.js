@@ -49,6 +49,7 @@ const ACH_RE = /^[a-z0-9]{2,20}$/;
 const COUNTER_RE = /^[a-zA-Z]{2,16}$/;
 const MAX_BODY = 64 * 1024;
 const MAX_CHIPS = 1e13;
+const GONE_AFTER = 6 * 36e5;
 const MACHINES = ['fortune', 'pirates', 'gems', 'neon'];
 const DUEL_BETS = [10, 50, 100, 500, 1000];
 const DUEL_SPINS = 10;
@@ -258,8 +259,18 @@ async function writePlayer(db, id, token, request) {
   const key = nameKey(name);
   const now = Date.now();
 
-  const existing = await db.prepare('SELECT token FROM players WHERE id = ?').bind(id).first();
+  const existing = await db.prepare("SELECT token, json_extract(save, '$.rev') AS rev, json_extract(save, '$.saved') AS saved FROM players WHERE id = ?").bind(id).first();
   if (existing && existing.token !== hash) return json(403, { error: 'token' });
+  // Stand-Nummer: ein älterer Stand (anderes Gerät war schon weiter) überschreibt nichts.
+  const rev = body.save && Number.isInteger(body.save.rev) ? body.save.rev : null;
+  if (existing && rev !== null && Number.isInteger(existing.rev) && rev <= existing.rev) {
+    // Derselbe Stand noch einmal (z. B. erneut gesendet): nichts zu tun.
+    if (rev === existing.rev && body.save.saved === existing.saved) return json(200, { ok: true });
+    return json(412, { error: 'stale' });
+  }
+  // Gelöschtes Konto kommt nicht von allein zurück (alter Spielstand auf einem Gerät).
+  const born = body.save && Number.isFinite(body.save.created) ? body.save.created : now;
+  if (!existing && born < now - GONE_AFTER) return json(410, { error: 'gone' });
   const taken = await db.prepare('SELECT id FROM players WHERE name_key = ? AND id != ?').bind(key, id).first();
   if (taken) return json(409, { error: 'name-taken' });
 

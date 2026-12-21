@@ -11,6 +11,7 @@ import { randInt } from '../js/rng.js';
 import { gameTests } from './games.js';
 import { mpTests } from './mp.js';
 import { v15Tests } from './v15.js';
+import { v151Tests } from './v151.js';
 
 export function runTests(report) {
   let pass = 0;
@@ -308,6 +309,7 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
   gameTests(t, C);
   mpTests(t);
   v15Tests(t);
+  v151Tests(t);
 
   return { pass, fail };
 }

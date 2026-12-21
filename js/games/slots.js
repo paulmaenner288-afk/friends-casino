@@ -4,7 +4,7 @@
 import { el, fmt, sleep, calm } from '../util.js';
 import { randInt } from '../rng.js';
 import * as st from '../state.js';
-import { sfx } from '../audio.js';
+import { sfx, reelSpin } from '../audio.js';
 import { symSvg } from '../symbols.js';
 import { betSelector, savedBet, gameHeader, chipIcon, modal } from '../ui.js';
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
@@ -12,6 +12,7 @@ import { brokeHint } from '../bonus.js';
 import { offerBar, openGamble } from '../gamble.js';
 import * as L from './slots-logic.js';
 import { autoButton } from './kit.js';
+import { stageScene } from './slot-themes.js';
 
 const { MACHINES, MACHINE_ORDER, SYMBOL_NAMES, LINE_COLORS, BETS, UPGRADE_SEGMENTS } = L;
 const NS = 'http://www.w3.org/2000/svg';
@@ -160,6 +161,9 @@ export function mountMachine(root, m, opts = {}) {
 
   const paytable = el('details.paytable', el('summary', '📋 Gewinntabelle, Freispiele & Regeln'), payBody);
   const sub = `${m.name} · ${m.tag}`;
+  // Eigene Welt je Automat: Kulisse hinter dem Gerät (verschwindet beim Seitenwechsel mit der Ansicht).
+  root.classList.add('stage', `stage--${m.id}`);
+  root.append(stageScene(m.id));
   root.append(gameHeader(duel ? 'Duell' : m.name, duel ? `${m.name} gegen ${duel.name}` : sub, el('a.btn.btn--ghost.btn--sm.hall-link', { href: '#/slots' }, '🎰 Alle Automaten')), machine, paytable);
 
   // ---------- Gewinntabelle
@@ -222,6 +226,7 @@ export function mountMachine(root, m, opts = {}) {
 
   function paintFs() {
     machine.classList.toggle('is-feature', !!fs);
+    root.classList.toggle('is-free', !!fs);
     if (!fs) return;
     fsCount.textContent = String(Math.min(fs.played + (spinning ? 0 : 0), fs.total));
     fsTotal.textContent = String(fs.total);
@@ -336,7 +341,7 @@ export function mountMachine(root, m, opts = {}) {
       const s = next[rows[reel]][reel];
       return s === top || L.isWild(m, s);
     }));
-    const ticker = setInterval(() => sfx.reelTick(), 70);
+    const sound = reelSpin(m.id, { reels: m.reels, free: mode === 'free' });
     const stops = reels.map(({ reel, strip }, r) => new Promise((resolve) => {
       const tease = (teaseFrom[r] || (lineTease && r >= 3)) && !fast;
       const extra = tease ? 10 + 4 * r : 0;
@@ -356,7 +361,7 @@ export function mountMachine(root, m, opts = {}) {
       strip.style.transform = `translateY(-${(1 / N) * 100}%)`;
       setTimeout(() => strip.classList.remove('is-spinning'), dur * 0.8);
       setTimeout(() => {
-        sfx.reelStop(r);
+        sound.land(r);
         reel.classList.remove('is-tease');
         strip.style.transition = 'none';
         strip.style.transform = 'translateY(0)';
@@ -373,7 +378,7 @@ export function mountMachine(root, m, opts = {}) {
         resolve();
       }, dur + 30);
     }));
-    return Promise.all(stops).then(() => clearInterval(ticker));
+    return Promise.all(stops).then(() => sound.end());
   }
 
   // ---------- Drehen (Grundspiel)
@@ -396,7 +401,6 @@ export function mountMachine(root, m, opts = {}) {
     hideTotal();
     winNum.textContent = '0';
     msg.textContent = '\u00a0';
-    sfx.spinStart();
 
     const raw = L.spin(m);
     const { grid: next, mystery } = L.reveal(m, raw, 'base');
@@ -510,7 +514,6 @@ export function mountMachine(root, m, opts = {}) {
       winNum.textContent = '0';
       msg.textContent = `Freispiel ${fs.played} von ${fs.total} …`;
       fsCount.textContent = String(fs.played);
-      sfx.spinStart();
       await animateReels(raw, 'free');
       if (mystery && alive) await revealMystery(mystery);
       spinning = false;

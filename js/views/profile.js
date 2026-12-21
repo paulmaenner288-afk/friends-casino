@@ -3,7 +3,8 @@
 import { el, fmt, cleanName } from '../util.js';
 import * as st from '../state.js';
 import { ACHIEVEMENTS } from '../achievements.js';
-import { push, transferLink } from '../sync.js';
+import { push } from '../sync.js';
+import { transferPanel } from '../transfer.js';
 import { chipIcon, modal } from '../ui.js';
 import { toast } from '../fx.js';
 import { sfx, isMuted, setMuted } from '../audio.js';
@@ -72,24 +73,10 @@ export function mount(root) {
               : pr ? el('div.progress.progress--sm', el('i', { style: { width: `${Math.min(100, (pr[0] / pr[1]) * 100)}%` } })) : null);
         }))),
 
-      el('section.panel',
-        el('div.panel__head', el('h2', '📱 Auf anderem Gerät spielen')),
-        el('p', 'Mit diesem persönlichen Link spielst du mit deinem Stand auf Handy oder Laptop weiter. Gib ihn nicht weiter – wer ihn hat, spielt mit deinen Chips.'),
-        el('div.row', el('button.btn.btn--cyan', { type: 'button', onclick: copyLink }, '🔗 Meinen Link kopieren'))),
+      transferPanel(),
       el('a.admin-link', { href: '#/admin' }, '🔒 Admin'),
     );
   };
-
-  async function copyLink() {
-    await push();
-    const link = transferLink();
-    try {
-      await navigator.clipboard.writeText(link);
-      toast('Link kopiert! Öffne ihn auf deinem anderen Gerät.', 'win');
-    } catch {
-      modal({ title: 'Dein Link', body: el('input.input', { value: link, readonly: true, onfocus: (e) => e.target.select() }) });
-    }
-  }
 
   /** Ich als Spieler-Datensatz (für Profilbild & Namen). */
   function meP(over = {}) {

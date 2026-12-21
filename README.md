@@ -7,7 +7,7 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 
 | Spiel | Regeln | Auszahlungsquote |
 |---|---|---|
-| **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln). 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20, dazu ein ausgelostes Glücksmuster (jeder Treffer multipliziert den ganzen Dreh: ×2, ×3, ×4 …) | 95,9–97,0 % (exakt berechnet, inkl. Freispiele und Glücksmuster) |
+| **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln) – jeder Automat mit eigener Kulisse, eigenem Gehäuse und eigener Walzen-Melodie, Freispiele mit goldenem Freispiel-Modus. 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20, dazu ein ausgelostes Glücksmuster (jeder Treffer multipliziert den ganzen Dreh: ×2, ×3, ×4 …) | 95,9–97,0 % (exakt berechnet, inkl. Freispiele und Glücksmuster) |
 | **Blackjack** | 6 Decks, Dealer zieht bis 16 / steht ab 17, Blackjack 3:2, Double, Split bis 4 Hände | ≈ 99,5 % mit guter Strategie |
 | **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner – oder live mit 2–6 Freunden (Server mischt und wertet aus), Side-Pots, Split-Pots. Für Einsteiger: Schilder für Dealer/Small Blind/Big Blind und eine Ansage, die jeden Zug erklärt | 100 % (keine Gebühr) |
 | **Roulette** | Europäisch (0–36), Zahlen, Rot/Schwarz, Gerade/Ungerade, Dutzende, Kolonnen, Hälften | 97,3 % |
@@ -19,8 +19,8 @@ Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (1
 gemeinsame Rangliste, Freundschaftsanfragen (oder sofort per Freundes-Link), Tagesvergleich, Highlights und Slot-Duelle (10 Spins, keine Chip-Übertragung),
 Poker-Tische mit Freunden (Einladung mit Buy-in, 30 s Zug-Timer), freie Einsätze, Auto-Spin (10–100 oder bis Stopp),
 Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), „So geht’s“-Erklärung für jedes Spiel,
-Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 60 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
-mit dem du deinen Stand auf ein anderes Gerät mitnimmst.
+Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 60 Abzeichen, Soundeffekte (stummschaltbar) und
+Geräte-Übertragung (QR-Code, Teilen/AirDrop oder Link einfügen – auch in der App auf dem Home-Bildschirm).
 
 Alle Zufallsergebnisse kommen aus `crypto.getRandomValues` (ohne Verzerrung), Karten werden per Fisher-Yates gemischt.
 Die Animationen zeigen nur das schon feststehende Ergebnis.
@@ -30,6 +30,7 @@ Die Animationen zeigen nur das schon feststehende Ergebnis.
 ```
 index.html            Einstieg (alles in einer App, Hash-Routing: #/slots, #/poker …)
 css/casino.css        Design
+css/themes.css        Eigene Welt je Automat (Kulisse, Gehäuse, Freispiel-Modus)
 js/                   App, Zustand, Sound, Effekte, Bonus, Rangliste
 js/games/*-logic.js   Spielregeln ohne Oberfläche (getestet)
 js/games/*.js         Spiel-Oberflächen
@@ -71,6 +72,9 @@ Den Link zur GitHub-Pages-Seite an Freunde schicken – fertig.
 - Jeder Spieler hat eine zufällige ID und ein geheimes Token. Nur wer das Token kennt, kann den eigenen Eintrag ändern;
   der Server speichert davon nur einen SHA-256-Hash.
 - Namen sind eindeutig (Groß-/Kleinschreibung egal).
+- Spielst du auf mehreren Geräten, gewinnt der neueste Stand: Jeder Speicherstand hat eine laufende Nummer (`rev`),
+  der Server lehnt ältere ab (412), und beim Öffnen holt sich die App einen neueren Stand vom anderen Gerät.
+  Ein gelöschtes Konto kommt nicht durch ein altes Gerät zurück (410).
 - Poker gibt es gegen Computer-Gegner oder live mit Freunden. Am Freundes-Tisch liegen die Stacks auf dem Server;
   die App fragt den Tisch etwa jede Sekunde ab. Zug-Timer und nächste Hand werden bei jeder Abfrage nachgeholt.
 - Freundschaften liegen auf dem Server. Eine Anfrage muss angenommen werden; der eigene Freundes-Link enthält einen
