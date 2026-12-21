@@ -55,6 +55,7 @@ export function pull(force = false) {
     if (!S) { pulled = true; return 'none'; }
     // Beim ersten Abgleich zählt der Stand beim Laden (Aufräumarbeiten beim Start ändern ihn schon).
     const base = firstPull ? st.loadedRev() : S.rev;
+    const baseTime = firstPull ? st.loadedSaved() : S.saved;
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 8000);
     try {
@@ -64,13 +65,17 @@ export function pull(force = false) {
       const data = await res.json();
       firstPull = false;
       const remote = data.save;
-      if (remote && remote.id === S.id && (force || (remote.rev || 0) > base)) {
+      // Stand von einer älteren App-Version (noch ohne Nummer): der jüngere Speicherzeitpunkt gewinnt.
+      const legacyNewer = remote && !Number.isInteger(remote.rev) && Number.isFinite(remote.saved) && remote.saved > (baseTime || 0);
+      if (remote && remote.id === S.id && (force || (remote.rev || 0) > base || legacyNewer)) {
         st.adopt({ ...remote, name: remote.name || data.name }, S.id, S.token);
         try { sessionStorage.setItem('friendsCasino.notice', 'Dein neuester Spielstand vom anderen Gerät ist geladen.'); } catch { /* egal */ }
         location.reload();
         return 'adopted';
       }
       pulled = true;
+      // Server hat schon genau diesen Stand: nicht noch einmal schicken.
+      if (remote && remote.rev === S.rev && remote.saved === S.saved) sentRev = S.rev;
       if (status !== 'name-taken') setStatus('online');
       return 'same';
     } catch {

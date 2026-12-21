@@ -156,6 +156,7 @@ export function setProfile(patch) {
 const PUBLIC_COUNTERS = ['pokerPots', 'foldWins', 'allinWins', 'monster', 'mpHands', 'mpPots', 'blackjacks', 'jackpots', 'bigWins', 'freeSpins'];
 
 let loadRev = 0;
+let loadSaved = 0;
 export function load() {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
@@ -164,10 +165,13 @@ export function load() {
     S = null;
   }
   loadRev = S ? S.rev : 0;
+  loadSaved = S && Number.isFinite(S.saved) ? S.saved : 0;
   return S;
 }
 /** Stand-Nummer beim Laden (für den Abgleich mit anderen Geräten). */
 export const loadedRev = () => loadRev;
+/** Speicherzeitpunkt beim Laden (für ältere Server-Stände ohne Stand-Nummer). */
+export const loadedSaved = () => loadSaved;
 
 /** Spielstand auf diesem Gerät vergessen (Konto wurde entfernt). */
 export function forget() {
@@ -178,7 +182,8 @@ export function forget() {
 export function save() {
   if (!S) return;
   ensureDay();
-  S.saved = Date.now();
+  // Nie rückwärts (falls ein anderes Gerät eine vorgehende Uhr hatte und wir dessen Stand übernommen haben).
+  S.saved = Math.max(Date.now(), (Number.isFinite(S.saved) ? S.saved : 0) + 1);
   S.rev = (S.rev || 0) + 1;
   try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { /* voll */ }
   emit('save', S);
