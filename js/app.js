@@ -3,13 +3,14 @@
 import { el, $, $$, fmt, cleanName } from './util.js';
 import * as st from './state.js';
 import { checkAchievements } from './achievements.js';
-import { initSync, push, onSync } from './sync.js';
+import { initSync, push, onSync, onGift } from './sync.js';
 import { receive, receiveBox, takeNotice } from './transfer.js';
 import { sfx, unlockAudio, isMuted, setMuted, onMute } from './audio.js';
 import { injectDefs } from './symbols.js';
 import { toast, confetti, coinRain, countUp } from './fx.js';
 import { modal, confirmDialog, closeModals, go, logoEl } from './ui.js';
 import { settlePendingGamble } from './gamble.js';
+import { giftFlow } from './bonus.js';
 
 import * as lobby from './views/lobby.js';
 import * as leaderboard from './views/leaderboard.js';
@@ -40,6 +41,7 @@ import * as wheel from './games/wheel.js';
 import * as dice from './games/dice.js';
 import * as limbo from './games/limbo.js';
 import * as crash from './games/crash.js';
+import * as stocks from './games/stocks.js';
 import * as mines from './games/mines.js';
 import * as tower from './games/tower.js';
 import * as chicken from './games/chicken.js';
@@ -62,7 +64,7 @@ const ROUTES = {
 Object.assign(ROUTES, {
   baccarat, videopoker, threecard, caribbean, letitride, paigow, hilo, casinowar, dragontiger, reddog, andarbahar,
   craps, sicbo, chuckaluck, gluecksrad: wheel, dice, limbo, crash, mines, tower, huehnerstrasse: chicken, plinko,
-  pferderennen: horses, muenzschieber: pusher, keno, lotto, bingo,
+  pferderennen: horses, muenzschieber: pusher, keno, lotto, bingo, boerse: stocks,
 });
 
 let current = null; // { unmount, guard }
@@ -307,6 +309,9 @@ function start() {
   onSync((s) => {
     if (s === 'name-taken') toast('Dein Spielername ist schon vergeben. Bitte ändere ihn im Profil.', 'warn', 6000);
   });
+  // Geschenke vom Casino poppen auf, sobald sie eingelöst sind (der Reihe nach).
+  let giftQueue = Promise.resolve();
+  onGift((g, chips) => { giftQueue = giftQueue.then(() => giftFlow(g, chips)).catch(() => st.releaseAll()); });
   initSync();
   const note = takeNotice();
   if (note) setTimeout(() => toast(note, 'win', 5000), 500);

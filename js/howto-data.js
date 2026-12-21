@@ -119,6 +119,11 @@ export const HOWTO = {
     steps: ['Ziel-Multiplikator eingeben (z. B. 2,00×).', 'Spielen – eine Rakete fliegt bis zu einem zufälligen Multiplikator.', 'Erreicht sie dein Ziel, bekommst du Einsatz × Ziel.'],
     example: 'Ziel 3,00×, die Rakete erreicht 4,12× → 100 werden zu 300.',
   },
+  stocks: {
+    goal: 'Richtig tippen, ob der Aktienkurs am Ende höher oder tiefer steht als beim Start.',
+    steps: ['Oben eine Aktie wählen und unten deinen Einsatz.', 'Laufzeit wählen: 10, 30 oder 60 Sekunden.', 'Auf „▲ Steigt“ oder „▼ Fällt“ tippen – die Runde startet sofort, die goldene Linie zeigt deinen Einstiegskurs.', 'Am Ende zählt nur der Schlusskurs: Liegt er auf deiner Seite der goldenen Linie, bekommst du das 1,94-Fache.'],
+    example: '100 Chips auf „Steigt“, Einstieg 184,20, Schluss nach 30 s bei 185,05 → du bekommst 194 Chips.',
+  },
   crash: {
     goal: 'Aussteigen, bevor die Kurve abstürzt.',
     steps: ['Einsatz setzen und starten – der Multiplikator steigt.', 'Jederzeit „Aussteigen“ drücken (oder Auto-Ausstieg festlegen).', 'Stürzt die Kurve vorher ab, ist der Einsatz weg.'],

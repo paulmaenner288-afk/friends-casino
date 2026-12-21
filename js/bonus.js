@@ -128,7 +128,7 @@ export async function claimRescueFlow(onDone) {
       el('div.rescue__icon', '🛟'),
       el('p', 'Das Casino hilft dir wieder auf die Beine:'),
       el('div.rescue__amount', '+', num),
-      el('p.muted', 'Nächste Rettung frühestens in einer Stunde.')),
+      el('p.muted', 'Nächste Rettung frühestens in 30 Minuten.')),
     actions: [{ label: 'Weiterspielen', cls: 'btn--gold' }],
     onClose: () => onDone && onDone(),
   });
@@ -138,6 +138,32 @@ export async function claimRescueFlow(onDone) {
   await countUp(num, 0, st.RESCUE_CHIPS, 1000);
   st.release(st.RESCUE_CHIPS);
   return dlg;
+}
+
+/** Geschenk vom Casino: Dialog mit Nachricht, Chips zählen hoch. → Promise, erfüllt beim Schließen */
+export async function giftFlow(g, chips) {
+  const num = el('b', '0');
+  let done;
+  const closed = new Promise((r) => { done = r; });
+  let counted = false;
+  modal({
+    title: 'Ein Geschenk für dich!',
+    cls: 'modal--gift',
+    body: el('div.gift',
+      el('div.gift__box', { 'aria-hidden': 'true' }, '🎁'),
+      el('p.gift__from', 'Vom Friends Casino'),
+      el('div.gift__amount', '+', num, el('small', ' Chips')),
+      g.message ? el('blockquote.gift__msg', g.message) : null),
+    actions: [{ label: 'Danke! 💛', cls: 'btn--gold' }],
+    onClose: () => { if (!counted) { counted = true; st.release(chips); } done(); },
+  });
+  sfx.win();
+  confetti(chips >= 10000 ? 220 : 120);
+  coinRain(chips >= 10000 ? 120 : 60, 2200);
+  await sleep(300);
+  await countUp(num, 0, chips, 1800);
+  if (!counted) { counted = true; st.release(chips); }
+  return closed;
 }
 
 /** Hinweis in einem Spiel, wenn der Einsatz nicht mehr reicht. */

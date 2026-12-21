@@ -60,7 +60,7 @@ export function mount(root) {
       el('ul.rules-list',
         el('li', 'Start mit 10.000 Chips.'),
         el('li', 'Einmal am Tag: Glücksrad mit 500 bis 5.000 Chips (jedes Feld gleich wahrscheinlich).'),
-        el('li', 'Unter 100 Chips? Einmal pro Stunde gibt es 1.000 Rettungs-Chips.'),
+        el('li', 'Unter 100 Chips? Alle 30 Minuten gibt es 5.000 Rettungs-Chips.'),
         el('li', 'Chips sind reine Spielwährung: Sie können nicht gekauft, verkauft oder ausgezahlt werden.'))),
   );
 }

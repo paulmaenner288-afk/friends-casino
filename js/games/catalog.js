@@ -24,6 +24,7 @@ export const INFO = {
   tower: { tag: 'Stockwerk für Stockwerk', rtp: '97 %', rule: 'Acht Ebenen mit 2 bis 4 Türen, hinter einer oder zwei lauert eine Falle. Jede richtige Tür steigert den Faktor; auszahlen jederzeit.' },
   chicken: { tag: 'Über die Straße – Spur für Spur', rtp: '97 %', rule: 'Zehn Spuren, jede mit Unfallrisiko 1/10 bis 1/2 (je nach Stufe). Jede geschaffte Spur steigert den Faktor; auszahlen jederzeit.' },
   plinko: { tag: 'Kugel fallen lassen', rtp: '≈ 99 % (alle Tabellen)', rule: '8, 12 oder 16 Reihen, drei Risikostufen. An jedem Stift geht es 50:50 nach links oder rechts.' },
+  stocks: { tag: 'Steigt oder fällt der Kurs?', rtp: '97 %', rule: 'Live-Chart mit ausgedachten Aktien. Tippe, ob der Kurs nach 10, 30 oder 60 Sekunden über oder unter deinem Einstieg liegt – richtig zahlt 1,94×. Die Richtung wird vorher 50 : 50 ausgelost.' },
   horses: { tag: 'Sieben Pferde · bis ×48', rtp: '96 % auf jedes Pferd', rule: 'Jedes Pferd hat eine feste Siegchance; der Faktor passt genau dazu. Das Rennen zeigt nur das ausgeloste Ergebnis.' },
   pusher: { tag: 'Münzen schieben bis zur Kante', rtp: '95 %', rule: 'Deine Münze schiebt den Stapel. Je nach Wurf fällt nichts, etwas oder eine Goldmünze bis ×20 über die Kante.' },
   keno: { tag: '1 bis 10 Zahlen aus 40', rtp: '95,7–96,9 % je nach Tipp-Anzahl', rule: '10 von 40 Zahlen werden gezogen. Die Gewinntabelle hängt davon ab, wie viele Zahlen du tippst und triffst.' },

@@ -74,6 +74,7 @@ export function pull(force = false) {
         return 'adopted';
       }
       pulled = true;
+      redeemGifts();
       // Server hat schon genau diesen Stand: nicht noch einmal schicken.
       if (remote && remote.rev === S.rev && remote.saved === S.saved) sentRev = S.rev;
       if (status !== 'name-taken') setStatus('online');
@@ -170,6 +171,39 @@ export async function fetchSave(id, token) {
 export function transferLink() {
   const S = st.player();
   return `${location.origin}${location.pathname}#/uebertragen/${S.id}.${S.token}`;
+}
+
+// ---------------------------------------------------------------- Geschenke vom Casino
+
+const giftFns = new Set();
+let giftBusy = false;
+let giftAt = 0;
+/** fn(gift, chips) – wird für jedes frisch eingelöste Geschenk aufgerufen. */
+export const onGift = (fn) => { giftFns.add(fn); return () => giftFns.delete(fn); };
+
+/**
+ * Offene Geschenke holen und einlösen. Läuft nach jedem erfolgreichen Abgleich (höchstens
+ * alle 30 Sekunden). Erst löst der Server ein (klappt nur einmal), dann gibt es die Chips.
+ */
+export async function redeemGifts() {
+  const S = st.player();
+  if (!S || giftBusy || Date.now() - giftAt < 30000) return;
+  giftBusy = true;
+  giftAt = Date.now();
+  try {
+    const { gifts = [] } = await call('/gifts');
+    for (const g of gifts) {
+      let r = null;
+      try { r = await call(`/gifts/${encodeURIComponent(g.id)}`, { method: 'POST' }); } catch { continue; }
+      if (!r || !r.ok || !r.gift) continue;
+      const chips = st.receiveGift(r.gift);
+      if (chips > 0) giftFns.forEach((fn) => fn(r.gift, chips));
+    }
+  } catch {
+    giftAt = 0; // Server kennt Geschenke noch nicht oder offline: beim nächsten Abgleich wieder
+  } finally {
+    giftBusy = false;
+  }
 }
 
 // ---------------------------------------------------------------- Freunde & Duelle

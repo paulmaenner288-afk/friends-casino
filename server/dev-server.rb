@@ -28,6 +28,14 @@ def persist_friends
   File.write(FRIENDS_FILE, JSON.pretty_generate(FRIENDS))
 end
 
+# Geschenke vom Casino: [{ id, pid, amount, message, sender, created, redeemed }]
+GIFTS_FILE = File.join(File.dirname(ROOT), 'casino-dev-gifts.json')
+GIFTS = File.exist?(GIFTS_FILE) ? JSON.parse(File.read(GIFTS_FILE)) : []
+
+def persist_gifts
+  File.write(GIFTS_FILE, JSON.pretty_generate(GIFTS))
+end
+
 POKER_FILE = File.join(File.dirname(ROOT), 'casino-dev-poker.json')
 POKER = File.exist?(POKER_FILE) ? JSON.parse(File.read(POKER_FILE)) : {}
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
@@ -339,6 +347,29 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     json(res, 404, { error: 'not found' })
   end
 
+  def gift_view(g)
+    { id: g['id'], amount: g['amount'].to_i.clamp(0, 10_000_000), message: g['message'].to_s[0, 500], sender: g['sender'].to_s[0, 40], created: g['created'] }
+  end
+
+  def gifts_route(req, res)
+    me = auth(req)
+    return json(res, 403, { error: 'token' }) unless me
+    if req.path == '/api/gifts' && req.request_method == 'GET'
+      list = LOCK.synchronize { GIFTS.select { |g| g['pid'] == me['id'] && g['redeemed'].nil? }.sort_by { |g| g['created'].to_i }.first(20) }
+      return json(res, 200, { gifts: list.map { |g| gift_view(g) } })
+    end
+    if (m = %r{\A/api/gifts/([A-Za-z0-9_-]{1,40})\z}.match(req.path)) && req.request_method == 'POST'
+      LOCK.synchronize do
+        g = GIFTS.find { |x| x['id'] == m[1] && x['pid'] == me['id'] && x['redeemed'].nil? }
+        return json(res, 409, { error: 'redeemed' }) unless g
+        g['redeemed'] = now_ms
+        persist_gifts
+        return json(res, 200, { ok: true, gift: gift_view(g) })
+      end
+    end
+    json(res, 404, { error: 'not found' })
+  end
+
   def do_DELETE(req, res)
     return friendships_route(req, res) if req.path.start_with?('/api/friendships/')
     json(res, 404, { error: 'not found' })
@@ -355,6 +386,7 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     return friendships_route(req, res) if path == '/api/friendships'
     return poker_route(req, res) if path == '/api/poker' || path.start_with?('/api/poker/')
     return json(res, 200, { set: !admin_row.nil? }) if path == '/api/admin'
+    return gifts_route(req, res) if path == '/api/gifts'
     if path == '/api/friends'
       ids = req.query['ids'].to_s.split(',').select { |i| ID_RE.match?(i) }.uniq.first(60)
       list = LOCK.synchronize { ids.map { |i| DB[i] }.compact.map { |p| public_row(p) } }
@@ -379,6 +411,7 @@ class Api < WEBrick::HTTPServlet::AbstractServlet
     return duels_route(req, res) if req.path == '/api/duel'
     return friendships_route(req, res) if req.path.start_with?('/api/friendships')
     return poker_route(req, res) if req.path == '/api/poker' || req.path.start_with?('/api/poker/')
+    return gifts_route(req, res) if req.path.start_with?('/api/gifts/')
     if req.path == '/api/admin'
       row = admin_row
       return json(res, 503, { error: 'not-set' }) unless row

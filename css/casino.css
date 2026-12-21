@@ -80,6 +80,12 @@ h1, h2, h3 { margin: 0; }
 .topnav a { color: var(--muted); text-decoration: none; padding: 8px 14px; border-radius: 999px; font-weight: 700; font-size: 14px; transition: 0.2s; }
 .topnav a:hover { color: var(--text); background: rgba(255, 255, 255, 0.06); }
 .topnav a.is-active { color: #1a0533; background: var(--gold-grad); box-shadow: 0 0 18px rgba(255, 210, 63, 0.5); }
+/* iPad hochkant (761–920 px): Navigation etwas enger, damit Guthaben, Avatar und Ton-Knopf in die Zeile passen. */
+@media (min-width: 761px) and (max-width: 920px) {
+  .topbar { gap: 10px; }
+  .topnav { margin-left: 4px; gap: 2px; }
+  .topnav a { padding: 8px 9px; font-size: 13px; }
+}
 
 .topbar__right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
 .balance {
@@ -378,6 +384,12 @@ h1, h2, h3 { margin: 0; }
 .dwheel__result b { font-family: var(--display); color: var(--gold); font-size: 30px; text-shadow: 0 0 14px var(--gold); }
 .rescue__icon { font-size: 70px; animation: wobble 1s ease infinite; }
 .rescue__amount { font-family: var(--display); font-size: 52px; color: var(--green); text-shadow: 0 0 20px var(--green); }
+.gift { display: grid; justify-items: center; gap: 8px; text-align: center; }
+.gift__box { font-size: 78px; line-height: 1; filter: drop-shadow(0 0 22px rgba(255, 210, 63, 0.7)); animation: wobble 1.2s ease infinite; }
+.gift__from { margin: 0; font-size: 12px; font-weight: 900; letter-spacing: 0.16em; text-transform: uppercase; color: var(--gold); }
+.gift__amount { font-family: var(--display); font-size: clamp(40px, 12vw, 56px); color: var(--green); text-shadow: 0 0 22px var(--green); font-variant-numeric: tabular-nums; }
+.gift__amount small { font-size: 0.4em; color: var(--text); text-shadow: none; }
+.gift__msg { margin: 4px 0 0; padding: 14px 16px; max-width: 420px; border-radius: 16px; font-size: 16px; line-height: 1.45; font-weight: 700; color: var(--text); background: rgba(255, 210, 63, 0.1); border: 1px solid rgba(255, 210, 63, 0.45); box-shadow: inset 0 0 18px rgba(255, 210, 63, 0.12); overflow-wrap: anywhere; }
 .broke-hint { margin: 12px auto 0; text-align: center; font-weight: 700; padding: 10px 14px; border-radius: 12px; background: rgba(255, 122, 24, 0.15); border: 1px solid rgba(255, 122, 24, 0.5); max-width: 520px; }
 
 /* ------------------------------------------------------------ Spielseiten allgemein */
@@ -1149,6 +1161,11 @@ h1, h2, h3 { margin: 0; }
   .gamble__card .card { --cw: 70px; }
   .rung { padding: 5px 12px; }
 }
+/* Sternenstaub (6 Gewinnspalten): auf schmalen Handys Werte zweizeilig neben Symbol und Name. */
+@media (max-width: 520px) {
+  .pay-row--wide { grid-template-columns: 34px minmax(0, 1fr) repeat(3, minmax(48px, 60px)); row-gap: 2px; }
+  .pay-row--wide .pay-row__sym, .pay-row--wide .pay-row__name { grid-row: span 2; }
+}
 
 /* ------------------------------------------------------------ Freunde */
 [data-nav][data-badge] { position: relative; }
@@ -1304,7 +1321,13 @@ h1, h2, h3 { margin: 0; }
 .admin-link:hover { opacity: 1; }
 
 /* ------------------------------------------------------------ Goldene Freispiel-Tokens */
-.cell.is-token { position: relative; }
+.cell.is-token { position: relative; border-radius: 14px; isolation: isolate;
+  background: radial-gradient(circle at 50% 46%, rgba(255, 238, 160, 0.8), rgba(255, 196, 40, 0.32) 52%, rgba(255, 170, 0, 0.1) 70%, transparent 78%);
+  box-shadow: inset 0 0 0 3px #d89a00, inset 0 0 0 5px #fff1a8, inset 0 0 0 7px rgba(216, 154, 0, 0.65), inset 0 0 24px rgba(255, 190, 40, 0.75);
+  animation: tok-frame 1.6s ease-in-out infinite; }
+@keyframes tok-frame {
+  50% { box-shadow: inset 0 0 0 3px #ffd23f, inset 0 0 0 5px #ffffff, inset 0 0 0 8px #ffc21a, inset 0 0 34px rgba(255, 210, 63, 1), 0 0 16px rgba(255, 210, 63, 0.9); }
+}
 .cell.is-token .sym { animation: tok-glow 1.5s ease-in-out infinite; }
 .cell.is-token.is-scatter .sym { animation: scatter-land 0.8s ease-out, tok-glow 1.5s 0.8s ease-in-out infinite; }
 .cell.is-token.is-win .sym { animation: sym-win 0.6s ease-in-out infinite alternate; filter: drop-shadow(0 0 14px var(--gold)) drop-shadow(0 0 5px #fff); }
@@ -1313,33 +1336,34 @@ h1, h2, h3 { margin: 0; }
 .cell.is-token::after {
   content: ''; position: absolute; inset: 12% 14% 22%; border-radius: 50%; pointer-events: none;
   background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.9) 50%, transparent 62%) no-repeat;
-  background-size: 260% 100%; mix-blend-mode: soft-light;
-  animation: tok-shine 2.1s ease-in-out infinite;
+  background-size: 260% 100%; mix-blend-mode: overlay;
+  animation: tok-shine 1.8s ease-in-out infinite;
 }
 /* Funkeln */
 .cell.is-token::before {
   content: '✦'; position: absolute; top: 4%; right: 12%; z-index: 1; pointer-events: none;
-  color: #fff; font-size: clamp(10px, 2.6vw, 18px); text-shadow: 0 0 6px #ffd23f, 0 0 12px #ffd23f;
+  color: #fff; font-size: clamp(12px, 3vw, 20px); text-shadow: 0 0 6px #ffd23f, 0 0 12px #ffd23f, calc(-1 * clamp(28px, 7vw, 52px)) clamp(26px, 6vw, 48px) 0 #fff6c2;
   animation: tok-twinkle 1.5s ease-in-out infinite;
 }
-.cell.is-token.is-scatter { background: radial-gradient(circle at 50% 45%, rgba(255, 210, 63, 0.38), transparent 68%); }
-.reels.is-token-hit .cell.is-token.is-scatter { background: radial-gradient(circle at 50% 45%, rgba(255, 210, 63, 0.6), transparent 72%); }
+.cell.is-token.is-scatter { background: radial-gradient(circle at 50% 45%, rgba(255, 246, 190, 0.95), rgba(255, 200, 40, 0.5) 55%, rgba(255, 170, 0, 0.15) 72%, transparent 80%); }
+.reels.is-token-hit .cell.is-token.is-scatter { background: radial-gradient(circle at 50% 45%, #fff6c2, rgba(255, 200, 40, 0.75) 58%, rgba(255, 170, 0, 0.25) 75%, transparent 82%); animation: tok-frame 0.5s ease-in-out infinite; }
 .reels.is-token-hit .cell.is-token .sym { animation: sym-win 0.45s ease-in-out infinite alternate; filter: drop-shadow(0 0 16px var(--gold)) drop-shadow(0 0 6px #fff); }
 @keyframes tok-glow {
-  0%, 100% { filter: drop-shadow(0 0 3px rgba(255, 210, 63, 0.75)) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.35)); transform: scale(1); }
-  50% { filter: drop-shadow(0 0 13px #ffd23f) drop-shadow(0 0 4px #fff); transform: scale(1.05); }
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(255, 200, 40, 0.95)) drop-shadow(0 0 2px #fff6c2) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.3)); transform: scale(1); }
+  50% { filter: drop-shadow(0 0 18px #ffd23f) drop-shadow(0 0 6px #fff) drop-shadow(0 0 2px #fff); transform: scale(1.07); }
 }
 @keyframes tok-shine { 0% { background-position: 130% 0; } 55%, 100% { background-position: -130% 0; } }
 @keyframes tok-twinkle { 0%, 100% { opacity: 0.15; transform: scale(0.6) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
 .mcard__sym.is-mid svg { animation: tok-glow 1.5s ease-in-out infinite; }
-.inline-sym svg[class*="--tok-"], .uw__scatter svg, .pay-row--scatter .pay-row__sym svg { filter: drop-shadow(0 0 5px rgba(255, 210, 63, 0.9)); }
+.inline-sym svg[class*="--tok-"], .uw__scatter svg, .pay-row--scatter .pay-row__sym svg { filter: drop-shadow(0 0 6px rgba(255, 200, 40, 1)) drop-shadow(0 0 2px #fff6c2); }
+.pay-row--scatter .pay-row__sym { border-radius: 50%; box-shadow: 0 0 0 2px #ffd23f, 0 0 14px rgba(255, 210, 63, 0.8); background: radial-gradient(circle, rgba(255, 230, 140, 0.45), transparent 70%); }
 @media (prefers-reduced-motion: reduce) {
-  .cell.is-token .sym, .cell.is-token::after, .cell.is-token::before, .mcard__sym.is-mid svg { animation: none; }
+  .cell.is-token, .cell.is-token .sym, .cell.is-token::after, .cell.is-token::before, .mcard__sym.is-mid svg { animation: none; }
 }
 
 /* ------------------------------------------------------------ Feste Position des Spin-Knopfs */
 /* Freispiel-Banner liegt über dem Titel statt die Walzen nach unten zu schieben. */
-.machine__head { display: grid; margin-bottom: 14px; }
+.machine__head { display: grid; grid-template-columns: minmax(0, 1fr); margin-bottom: 14px; }
 .machine__head > * { grid-area: 1 / 1; }
 .machine__head .machine__top { margin-bottom: 0; }
 .machine__head .fs-banner { display: grid; visibility: hidden; margin: 0; align-self: center; }

@@ -172,12 +172,13 @@ export function mountMachine(root, m, opts = {}) {
     const lb = lineBet.toLocaleString('de-DE', { maximumFractionDigits: 2 });
     lineBetInfo.textContent = m.ways ? `${lb} pro Weg` : m.anywhere ? `${fmt(bet)} Gesamteinsatz` : `${lb} pro Linie`;
     const counts = [...new Set(Object.values(m.pays).flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
-    const rows = Object.keys(m.pays).reverse().map((s) => el('div.pay-row', { style: { '--cols': counts.length } },
+    const wide = counts.length > 4 ? '.pay-row--wide' : ''; // viele Spalten: auf dem Handy zweizeilig
+    const rows = Object.keys(m.pays).reverse().map((s) => el(`div.pay-row${wide}`, { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(s) }),
       el('span.pay-row__name', symName(s)),
       ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', m.anywhere && n === counts[0] ? `${n}+` : `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
     const wilds = Object.keys(m.wilds);
-    const scatterRow = el('div.pay-row.pay-row--scatter', { style: { '--cols': counts.length } },
+    const scatterRow = el(`div.pay-row.pay-row--scatter${wide}`, { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(m.token.sym) }),
       el('span.pay-row__name', `${m.token.name} (Scatter)`),
       ...counts.map((n) => el('span.pay-row__val', m.scatterPays[n] ? [el('small', `${n}×`), fmt(m.scatterPays[n] * bet)] : '')));
@@ -198,7 +199,7 @@ export function mountMachine(root, m, opts = {}) {
       `Jeden Gewinn kannst du danach riskieren (Rot/Schwarz oder Risikoleiter, faire 50 %).`,
       `Auszahlungsquote exakt ${pct(m.rtp)} (inkl. Freispiele) – nachgerechnet über jede mögliche Walzenstellung. Freispiele im Schnitt alle ${Math.round(1 / L.triggerChance(m))} Spins.`,
     ].filter(Boolean);
-    payBody.replaceChildren(
+    payBody.replaceChildren(...[
       el('ul.paytable__rules', rules.map((r) => el('li', r))),
       ...rows,
       scatterRow,
@@ -206,7 +207,8 @@ export function mountMachine(root, m, opts = {}) {
       m.coinValues ? el('div.pay-coins', el('b', 'Münzen (nur Freispiele): '), ...Object.entries(m.coinValues).map(([c, v]) => el('span.pay-coin', inlineSym(c), fmt(v * bet)))) : null,
       noLines(m) ? null : el('div.lines-mini', m.lines.map((rows, i) => el('div.line-mini', { style: { '--lc': LINE_COLORS[i], '--reels': m.reels } },
         el('b', String(i + 1)),
-        el('div.line-mini__grid', [0, 1, 2].map((row) => rows.map((rr) => el(`i${rr === row ? '.on' : ''}`))))))));
+        el('div.line-mini__grid', [0, 1, 2].map((row) => rows.map((rr) => el(`i${rr === row ? '.on' : ''}`))))))),
+    ].filter(Boolean)); // replaceChildren schreibt null sonst als Text „null“
   }
 
   function paintAfford() {
@@ -800,7 +802,7 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
           el('li', 'Liegen auf dem Glücksmuster 3 gleiche Symbole von links (Wild zählt mit), zählt der ganze Dreh mehrfach.'),
           el('li', 'Erster Treffer ×2, zweiter ×3, dritter ×4 – je öfter es trifft, desto höher der Multiplikator.')),
         btn);
-      featureDlg = modal({ body, cls: 'modal--fs', dismissable: false, onClose: () => { featureDlg = null; resolve(); } });
+      featureDlg = modal({ body, cls: 'modal--fs.modal--lp', dismissable: false, onClose: () => { featureDlg = null; resolve(); } });
       btn.addEventListener('click', () => featureDlg?.close());
       (async () => {
         const nodes = [...grid.children];

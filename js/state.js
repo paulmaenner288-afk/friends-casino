@@ -7,8 +7,8 @@ import { localDay } from './util.js';
 const KEY = 'friendsCasino.v1';
 
 export const START_CHIPS = 10000;
-export const RESCUE_CHIPS = 1000;
-export const RESCUE_EVERY = 60 * 60 * 1000;
+export const RESCUE_CHIPS = 5000;
+export const RESCUE_EVERY = 30 * 60 * 1000;
 export const BROKE_BELOW = 100;
 
 /** Alle Spiele. cat: Lobby-Kategorie, max: höchster Einsatz pro Runde bzw. Feld. */
@@ -41,6 +41,7 @@ export const GAMES = {
   tower: { name: 'Tower', icon: '🗼', path: 'tower', cat: 'quick', max: 1000000 },
   chicken: { name: 'Hühnerstraße', icon: '🐔', path: 'huehnerstrasse', cat: 'quick', max: 1000000 },
   plinko: { name: 'Plinko', icon: '🔻', path: 'plinko', cat: 'quick', max: 100000 },
+  stocks: { name: 'Börse', icon: '💹', path: 'boerse', cat: 'quick', max: 1000000 },
   horses: { name: 'Pferderennen', icon: '🏇', path: 'pferderennen', cat: 'quick', max: 1000000 },
   pusher: { name: 'Münzschieber', icon: '🪙', path: 'muenzschieber', cat: 'quick', max: 100000 },
   keno: { name: 'Keno', icon: '🔢', path: 'keno', cat: 'lottery', max: 100000 },
@@ -67,7 +68,7 @@ const COUNTERS = ['blackjacks', 'jackpots', 'bigWins', 'megaWins', 'splitBoth', 
   'bacNatural', 'crapsPoint', 'sicboTriple', 'kenoBig', 'plinkoEdge', 'crashHigh', 'minesDeep', 'hiloBest',
   'diceLong', 'limboHigh', 'vpQuads', 'vpRoyal', 'wheelTop', 'warWins', 'dtTie', 'rdTrips', 'tcpStraight',
   'towerTop', 'horseLong', 'lottoFour', 'bingoTriple', 'csFlush', 'pgWins', 'lirFull', 'abFirst',
-  'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables'];
+  'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables', 'stockWins', 'stockLong', 'stockBest'];
 
 export const ID_RE = /^[a-z0-9]{8,40}$/;
 const NEWS_MAX = 8;
@@ -113,6 +114,7 @@ export function normalize(raw) {
   s.friendsSynced = s.friendsSynced === true;
   s.news = Array.isArray(s.news) ? s.news.slice(0, NEWS_MAX) : [];
   s.duelsSeen = Array.isArray(s.duelsSeen) ? s.duelsSeen.slice(-200) : [];
+  s.gifts = Array.isArray(s.gifts) ? s.gifts.filter((x) => typeof x === 'string').slice(-50) : [];
   if (!s.day || typeof s.day.d !== 'string') s.day = { d: localDay(), start: s.chips + s.table };
   if (s.gamble && !(s.gamble.v >= 0)) s.gamble = null;
   if (s.fs && !(s.fs.total > 0)) s.fs = null;
@@ -249,6 +251,17 @@ export function give(n, { hold = false } = {}) {
   save();
   if (!hold) emit('chips', shownChips());
   return n;
+}
+
+/**
+ * Geschenk vom Casino gutschreiben (genau einmal je Geschenk-ID, auch über Geräte hinweg).
+ * Anzeige bleibt zurückgehalten, bis der Dialog sie mit release() hochzählt. → gutgeschriebene Chips
+ */
+export function receiveGift(g) {
+  if (!S || !g || typeof g.id !== 'string' || !(g.amount > 0)) return 0;
+  if (S.gifts.includes(g.id)) return 0;
+  S.gifts = [...S.gifts, g.id].slice(-50);
+  return give(Math.min(10000000, Math.floor(g.amount)), { hold: true });
 }
 
 export function release(n) {

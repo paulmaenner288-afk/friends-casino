@@ -142,6 +142,17 @@ function ensureSchema(db) {
         owner TEXT NOT NULL,
         created INTEGER NOT NULL
       )`),
+      // Geschenke vom Casino (werden in der D1-Konsole eingetragen). redeemed: Zeitpunkt der Einlösung.
+      db.prepare(`CREATE TABLE IF NOT EXISTS gifts (
+        id TEXT PRIMARY KEY,
+        pid TEXT NOT NULL,
+        amount INTEGER NOT NULL,
+        message TEXT NOT NULL DEFAULT '',
+        sender TEXT NOT NULL DEFAULT '',
+        created INTEGER NOT NULL,
+        redeemed INTEGER
+      )`),
+      db.prepare('CREATE INDEX IF NOT EXISTS gifts_pid ON gifts (pid, redeemed)'),
     ]).catch((e) => { ready = null; throw e; });
   }
   return ready;
@@ -1078,6 +1089,26 @@ async function adminSetup(db, me, request) {
   return json(200, { ok: true });
 }
 
+// ---------------------------------------------------------------- Geschenke
+
+const GIFT_MAX = 10000000;
+const giftView = (g) => ({ id: g.id, amount: Math.max(0, Math.min(GIFT_MAX, Math.floor(g.amount))), message: String(g.message || '').slice(0, 500), sender: String(g.sender || '').slice(0, 40), created: g.created });
+
+/** Offene Geschenke des Spielers. */
+async function listGifts(db, me) {
+  const { results } = await db.prepare('SELECT id, amount, message, sender, created FROM gifts WHERE pid = ? AND redeemed IS NULL ORDER BY created LIMIT 20').bind(me.id).all();
+  return json(200, { gifts: results.map(giftView) });
+}
+
+/** Geschenk einlösen: klappt genau einmal (redeemed wird nur gesetzt, wenn es noch leer ist). */
+async function redeemGift(db, me, id) {
+  const now = Date.now();
+  const r = await db.prepare('UPDATE gifts SET redeemed = ? WHERE id = ? AND pid = ? AND redeemed IS NULL').bind(now, id, me.id).run();
+  if (!r.meta || r.meta.changes !== 1) return json(409, { error: 'redeemed' });
+  const g = await db.prepare('SELECT id, amount, message, sender, created FROM gifts WHERE id = ?').bind(id).first();
+  return json(200, { ok: true, gift: giftView(g) });
+}
+
 export default {
   async fetch(request, env) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
@@ -1129,6 +1160,15 @@ export default {
         const pm = pathname.match(/^\/api\/poker\/([a-z0-9]{8,40})$/);
         if (pm && request.method === 'GET') return await viewPoker(env.DB, me, pm[1]);
         if (pm && request.method === 'POST') return await commandPoker(env.DB, me, pm[1], request);
+        return json(404, { error: 'not found' });
+      }
+
+      if (pathname === '/api/gifts' || pathname.startsWith('/api/gifts/')) {
+        const me = await auth(env.DB, request);
+        if (!me) return json(403, { error: 'token' });
+        if (pathname === '/api/gifts' && request.method === 'GET') return await listGifts(env.DB, me);
+        const gm = pathname.match(/^\/api\/gifts\/([A-Za-z0-9_-]{1,40})$/);
+        if (gm && request.method === 'POST') return await redeemGift(env.DB, me, gm[1]);
         return json(404, { error: 'not found' });
       }
 

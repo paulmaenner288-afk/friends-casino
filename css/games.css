@@ -718,6 +718,9 @@
 .lobby-games { display: grid; gap: 18px; min-width: 0; }
 .lobby-filter { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 10px; border-radius: 18px; background: rgba(20, 5, 43, 0.7); border: 2px solid rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.3); }
 .lobby-filter__cats { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Die Leiste darf das Raster nie breiter als den Bildschirm machen (Handy: waagerecht wischen). */
+.lobby-games { grid-template-columns: minmax(0, 1fr); }
+.lobby-filter, .lobby-filter__cats { min-width: 0; max-width: 100%; }
 .lobby-filter__cat { display: inline-flex; align-items: center; gap: 4px; padding: 8px 12px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.06); color: #f3e7ff; font-weight: 800; font-size: 13px; transition: 0.15s; }
 .lobby-filter__cat small { padding: 1px 6px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-size: 10px; color: var(--muted); }
 .lobby-filter__cat:hover { border-color: var(--cyan); box-shadow: 0 0 12px rgba(45, 226, 230, 0.4); }
@@ -920,6 +923,26 @@
 .fs-banner small.fs-lucky__hits { letter-spacing: 0.06em; color: var(--gold); opacity: 0.85; }
 .line-mini--lucky .line-mini__grid { grid-template-columns: repeat(var(--reels, 5), 8px); }
 .line-mini--lucky .line-mini__grid i { width: 8px; height: 8px; }
+.fs-banner > * { min-width: 0; }
+/* Einsatz-Leiste der Automaten passt sich der Breite an (auch mit eigenem Betrag). */
+@media (max-width: 560px) {
+  .machine__controls .control-group { width: 100%; min-width: 0; }
+  .machine__controls .bet-select { width: 100%; max-width: 100%; justify-content: space-between; gap: 2px; padding: 3px; }
+  .machine__controls .bet-select__btn { flex: 1 1 0; min-width: 0; padding: 7px 2px; font-size: 13px; }
+  .machine__controls .bet-select__custom { flex: 1.4 1 0; }
+}
+/* Schmale Bildschirme: Freispiel-Leiste 2 × 2, damit der Automat nicht breiter als das Handy wird. */
+@media (max-width: 560px) {
+  .fs-banner { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-areas: "count won" "extra lucky"; gap: 4px 10px; padding: 8px 12px; }
+  .fs-banner__count { grid-area: count; }
+  .fs-banner__won { grid-area: won; }
+  .fs-banner__extra { grid-area: extra; }
+  .fs-banner__lucky { grid-area: lucky; }
+  .fs-banner__extra:empty { display: none; }
+  .fs-banner__extra:empty + .fs-banner__lucky { grid-column: 1 / -1; }
+  .fs-banner small { letter-spacing: 0.08em; }
+  .fs-lucky__mult { font-size: 20px; }
+}
 .payline--lucky { stroke: #ffd23f; stroke-width: 5; stroke-dasharray: 14 10; opacity: 0.7; animation: lucky-dash 1.2s linear infinite; filter: drop-shadow(0 0 6px #ffd23f); }
 @keyframes lucky-dash { to { stroke-dashoffset: -48; } }
 .reels.is-lucky .cell.is-win { box-shadow: inset 0 0 0 4px #ffd23f, 0 0 26px #ffd23f; }
@@ -931,11 +954,16 @@
 .win-total small { font-size: 10px; font-weight: 900; letter-spacing: 0.16em; color: var(--muted); }
 .win-total span { display: inline-flex; align-items: center; gap: 6px; font-family: var(--display); font-size: clamp(24px, 6vw, 36px); color: var(--gold); text-shadow: 0 0 14px rgba(255, 210, 63, 0.8); }
 .win-total .chip-ico { width: 28px; height: 28px; }
-.lp { display: grid; justify-items: center; gap: 10px; }
-.lp__grid { display: grid; grid-template-columns: repeat(5, auto); gap: 8px; }
-.lp__grid .line-mini { padding: 6px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; transition: 0.12s; }
-.lp__grid .line-mini__grid { grid-template-columns: repeat(var(--reels, 5), 12px); gap: 3px; }
-.lp__grid .line-mini__grid i { width: 12px; height: 12px; }
+.modal--lp { width: min(540px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }
+@media (max-width: 480px) { .modal--lp { padding-left: 14px; padding-right: 14px; } .lp__rules { font-size: 13px; } }
+.lp { display: grid; justify-items: center; gap: 10px; width: 100%; min-width: 0; }
+/* Muster-Raster wächst mit dem Fenster mit (passt von Handy bis Desktop ohne Überstand). */
+.lp__grid { --cs: clamp(6px, 1.8vw, 12px); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(4px, 1.4vw, 8px); width: 100%; }
+.lp__grid .line-mini { justify-content: center; min-width: 0; padding: clamp(4px, 1.2vw, 7px) 2px; border-radius: 10px; background: rgba(255, 255, 255, 0.05); border: 2px solid transparent; transition: 0.12s; }
+.lp__grid .line-mini__grid { grid-template-columns: repeat(var(--reels, 5), var(--cs)); gap: max(2px, calc(var(--cs) / 4)); }
+.lp__grid .line-mini__grid i { width: var(--cs); height: var(--cs); }
+.lp .uw__lead, .lp .uw__result { text-align: center; max-width: 100%; overflow-wrap: anywhere; }
+.lp .uw__title { font-size: clamp(26px, 7vw, 40px); max-width: 100%; }
 .lp__grid .line-mini.is-on { border-color: var(--gold); background: rgba(255, 210, 63, 0.15); box-shadow: 0 0 18px rgba(255, 210, 63, 0.6); transform: scale(1.08); }
 .lp__grid .line-mini.is-off { opacity: 0.35; }
 .lp__rules { margin: 0; padding-left: 18px; max-width: 420px; color: var(--muted); font-size: 14px; display: grid; gap: 4px; }
@@ -944,9 +972,6 @@
 @media (max-width: 760px) {
   .fs-lucky__mult { font-size: 20px; }
   .fs-banner small.fs-lucky__hits { display: none; }
-  .lp__grid { grid-template-columns: repeat(5, auto); gap: 5px; }
-  .lp__grid .line-mini__grid { grid-template-columns: repeat(var(--reels, 5), 9px); gap: 2px; }
-  .lp__grid .line-mini__grid i { width: 9px; height: 9px; }
   .win-total { padding: 4px 12px 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .payline--lucky { animation: none; } }
@@ -1119,3 +1144,56 @@ a.mini-board__name { gap: 4px; align-items: center; }
 .welcome__xfer summary { cursor: pointer; color: var(--cyan); font-weight: 700; font-size: 14px; list-style: none; text-align: center; }
 .welcome__xfer summary::-webkit-details-marker { display: none; }
 .welcome__xfer[open] summary { margin-bottom: 4px; }
+
+/* ------------------------------------------------------------ Börse */
+.gx-stage--stocks { justify-content: flex-start; gap: 6px; }
+.stx-tabs { display: flex; gap: 6px; width: 100%; overflow-x: auto; scrollbar-width: none; flex: 0 0 auto; padding: 2px; }
+.stx-tabs::-webkit-scrollbar { display: none; }
+.stx-tab { flex: 1 0 auto; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 6px; align-items: center; padding: 5px 10px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(0, 0, 0, 0.35); color: var(--text); text-align: left; transition: 0.15s; }
+.stx-tab__icon { grid-row: 1 / 3; font-size: 20px; }
+.stx-tab b { font-family: var(--display); font-size: 14px; letter-spacing: 0.04em; color: var(--c); }
+.stx-tab small { font-size: 11px; font-weight: 800; }
+.stx-tab.is-on { border-color: var(--c); box-shadow: 0 0 14px color-mix(in srgb, var(--c) 55%, transparent), inset 0 0 12px color-mix(in srgb, var(--c) 22%, transparent); background: rgba(20, 4, 44, 0.85); }
+.stx-tab:disabled { opacity: 0.4; }
+.gx--stocks .is-up { color: var(--green); }
+.gx--stocks .is-down { color: var(--red); }
+.stx-chart { position: relative; flex: 1 1 auto; min-height: 150px; width: 100%; border-radius: 18px; overflow: hidden; background: linear-gradient(180deg, #07011a, #170638); border: 2px solid rgba(255, 43, 214, 0.32); box-shadow: inset 0 0 30px rgba(0, 0, 0, 0.5); }
+.stx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stx-info { position: absolute; left: 12px; top: 8px; z-index: 2; pointer-events: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.stx-name { font-weight: 900; font-size: 13px; color: var(--muted); }
+.stx-name small { font-size: 10px; letter-spacing: 0.12em; opacity: 0.8; }
+.stx-quote { display: flex; align-items: baseline; gap: 10px; }
+.stx-price { font-family: var(--display); font-size: clamp(22px, 7cqw, 32px); color: #fff; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stx-change { font-weight: 900; font-size: 14px; font-variant-numeric: tabular-nums; }
+.stx-count { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); z-index: 2; padding: 3px 12px; border-radius: 999px; font-family: var(--display); font-size: 16px; background: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 210, 63, 0.5); color: var(--gold); opacity: 0; transition: opacity 0.2s; pointer-events: none; font-variant-numeric: tabular-nums; }
+.stx-count.is-on { opacity: 1; }
+.stx-count.is-hot { color: #fff; border-color: var(--pink); animation: pulse-text 0.5s ease-in-out infinite alternate; }
+.stx-count.is-win { color: var(--green); border-color: var(--green); }
+.stx-count.is-lose { color: var(--red); border-color: var(--red); }
+.stx-tools { position: absolute; right: 8px; top: 8px; z-index: 3; display: flex; gap: 6px; }
+.stx-tools .chip-btn { font-size: 11px; padding: 4px 8px; }
+.stx-fast.is-on { background: var(--gold-grad); color: #3a1600; }
+.stx-news { flex: 0 0 auto; width: 100%; min-height: 1.6em; padding: 3px 10px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--muted); background: rgba(0, 0, 0, 0.3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stx-news:empty::before { content: "📰 Keine neuen Meldungen"; opacity: 0.6; }
+.stx-news b { font-size: 10px; letter-spacing: 0.1em; }
+.stx-news.is-up b { color: var(--green); }
+.stx-news.is-down b { color: var(--red); }
+.stx-news.is-pop { animation: pop-in 0.35s ease-out; }
+.stx-actions { gap: 8px; }
+.stx-go { min-width: 150px; min-height: 58px; display: grid; justify-items: center; font-family: var(--display); font-size: 20px; letter-spacing: 0.04em; }
+.stx-go small { font-family: var(--body, inherit); font-size: 11px; font-weight: 800; opacity: 0.9; min-height: 1.2em; }
+.stx-go.is-picked { opacity: 1; filter: none; box-shadow: 0 0 0 3px #fff, 0 0 24px var(--glow); }
+.stx-go:disabled:not(.is-picked) { opacity: 0.35; }
+@media (max-width: 760px) {
+  .stx-tab { padding: 4px 8px; }
+  .stx-tab__icon { font-size: 16px; }
+  .stx-tab b { font-size: 12px; }
+  .stx-tab small { font-size: 10px; }
+  .stx-actions .stx-go { flex: 1 1 0; min-width: 0; min-height: 52px; font-size: 18px; }
+  .gx--stocks .gx__choice { width: 100%; }
+  .stx-lbl { display: none; }
+  .stx-count { top: auto; bottom: 28px; font-size: 14px; }
+  .stx-info { left: 8px; top: 6px; }
+  .stx-name { font-size: 11px; }
+  .gx--stocks .gx__choice .bet-select__btn { flex: 1 1 0; }
+}

@@ -12,6 +12,7 @@ import { gameTests } from './games.js';
 import { mpTests } from './mp.js';
 import { v15Tests } from './v15.js';
 import { v151Tests } from './v151.js';
+import { v160Tests } from './v160.js';
 
 export function runTests(report) {
   let pass = 0;
@@ -31,7 +32,7 @@ export function runTests(report) {
   const { MACHINES: M } = slots;
   const fo = M.fortune;
   t('Slots: Wild ersetzt', slots.lineResult(fo, ['wild', 'bell', 'bell', 'lemon', 'bell']).symbol === 'bell');
-  t('Slots: 5 Wild = Höchstgewinn', slots.lineResult(fo, ['wild', 'wild', 'wild', 'wild', 'wild']).mult === 2500);
+  t('Slots: 5 Wild = Höchstgewinn', slots.lineResult(fo, ['wild', 'wild', 'wild', 'wild', 'wild']).mult === fo.pays.wild[5]);
   t('Slots: Wild-Reihe schlägt kleineres Symbol', slots.lineResult(fo, ['wild', 'wild', 'wild', 'cherry', 'lemon']).symbol === 'wild');
   t('Slots: Kein Gewinn bei 2 gleichen', slots.lineResult(fo, ['star', 'star', 'bell', 'star', 'star']) === null);
   t('Slots: Wild ersetzt keinen Scatter', slots.lineResult(fo, ['clover', 'wild', 'clover', 'bell', 'bell']) === null);
@@ -41,7 +42,7 @@ export function runTests(report) {
     ['lemon', 'bell', 'cherry', 'diamond', 'star'],
   ];
   const ev = slots.evaluate(fo, grid, 100);
-  t('Slots: 5×7 auf Linie 2 = JACKPOT', ev.jackpot && ev.tier === 'jackpot' && ev.wins.some((w) => w.line === 1 && w.amount === 10000), ev.total);
+  t('Slots: 5×7 auf Linie 2 = JACKPOT', ev.jackpot && ev.tier === 'jackpot' && ev.wins.some((w) => w.line === 1 && w.amount === fo.pays.seven[5] * 10), ev.total);
   const sg = [
     ['clover', 'lemon', 'bell', 'star', 'clover'],
     ['cherry', 'clover', 'diamond', 'star', 'lemon'],
@@ -55,7 +56,7 @@ export function runTests(report) {
     ['lemon', 'bell', 'cherry', 'diamond', 'star'],
   ];
   const ce = slots.evaluate(fo, cg, 100, 'free', { mult: 3 });
-  t('Freispiele (Fortune): Klee erhöht Multiplikator', ce.multAdd === 2 && ce.mult === 5 && ce.total === 40 * 10 * 5 && !ce.scatter.amount, `×${ce.mult} = ${ce.total}`);
+  t('Freispiele (Fortune): Klee erhöht Multiplikator', ce.multAdd === 2 && ce.mult === 5 && ce.total === fo.pays.seven[3] * 10 * 5 && !ce.scatter.amount, `×${ce.mult} = ${ce.total}`);
   const pi = M.pirates;
   const pg = [
     ['rq', 'anchor', 'rq', 'skull', 'rq'],
@@ -63,7 +64,7 @@ export function runTests(report) {
     ['rj', 'ra', 'r10', 'rk', 'compass'],
   ];
   const pe = slots.evaluate(pi, pg, 100, 'free', { special: 'rq', mult: 1 });
-  t('Freispiele (Piraten): Spezialsymbol breitet sich aus', pe.expanded && pe.expanded.count === 3 && pe.expanded.amount === 10 * 5 * 10, pe.expanded && pe.expanded.amount);
+  t('Freispiele (Piraten): Spezialsymbol breitet sich aus', pe.expanded && pe.expanded.count === 3 && pe.expanded.amount === 10 * pi.pays.rq[3] * 10, pe.expanded && pe.expanded.amount);
   const pe2 = slots.evaluate(pi, pg, 100, 'free', { special: 'skull', mult: 1 });
   t('Freispiele (Piraten): unter 3 Walzen kein Ausbreiten', pe2.expanded === null);
   t('Piraten: Schatzkarte ist Wild', slots.lineResult(pi, ['map', 'chest', 'chest', 'r10', 'rj']).symbol === 'chest');
@@ -85,7 +86,7 @@ export function runTests(report) {
   const ne = M.neon;
   const ng = [['coin5', 'bell', 'coin1'], ['seven', 'seven', 'seven'], ['lemon', 'coin2', 'cherry']];
   const nr = slots.evaluate(ne, ng, 100, 'free', { mult: 1 });
-  t('Freispiele (Neon): Münzen + Linien ×2', nr.coinTotal === 800 && nr.lineTotal === 150 * 20 * 2, `${nr.coinTotal} + ${nr.lineTotal}`);
+  t('Freispiele (Neon): Münzen + Linien ×2', nr.coinTotal === 800 && nr.lineTotal === ne.pays.seven[3] * 20 * 2, `${nr.coinTotal} + ${nr.lineTotal}`);
   t('Neon: 2 Kirschen von links zahlen', slots.lineResult(ne, ['cherry', 'cherry', 'bell']).mult === 1);
   // Schnelle Bewertung = Auswertung mit Details (Grundlage der exakten Quote)
   let same = true;
@@ -310,6 +311,7 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
   mpTests(t);
   v15Tests(t);
   v151Tests(t);
+  v160Tests(t);
 
   return { pass, fail };
 }

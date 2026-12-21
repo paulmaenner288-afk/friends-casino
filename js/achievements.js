@@ -57,6 +57,8 @@ export const ACHIEVEMENTS = [
   once('dice', '🔬', 'Scharfschütze', 'Gewinne beim Dice mit 5 % Chance oder weniger.', 'diceLong'),
   once('limbo', '🚀', 'Zum Mond', 'Triff beim Limbo ein Ziel von 100× oder höher.', 'limboHigh'),
   once('crash', '📈', 'Höhenflug', 'Steig beim Crash bei 10× oder höher aus.', 'crashHigh'),
+  once('stocklong', '🏁', 'Langer Atem', 'Liege an der Börse bei einer 60-Sekunden-Runde richtig.', 'stockLong'),
+  { id: 'stockstreak', icon: '🐂', name: 'Bullenlauf', desc: 'Liege an der Börse 5-mal in Folge richtig.', test: (s) => c(s, 'stockBest') >= 5, progress: (s) => [c(s, 'stockBest'), 5] },
   once('mines', '💣', 'Minenräumer', 'Deck in einer Mines-Runde 10 Diamanten auf.', 'minesDeep'),
   once('tower', '🗼', 'Gipfelstürmer', 'Klettere beim Tower bis ganz nach oben.', 'towerTop'),
   once('chicken', '🐔', 'Über alle Spuren', 'Bring das Huhn sicher über alle zehn Spuren.', 'chickenAll'),

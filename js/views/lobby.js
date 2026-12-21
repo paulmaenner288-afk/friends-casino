@@ -115,9 +115,9 @@ export function mount(root) {
     el('div.bonus-card__icon', '🛟'),
     el('div.bonus-card__text',
       el('b', 'Rettungs-Chips'),
-      rescueReady ? el('span', 'Pleite? Hol dir jetzt 1.000 Chips!')
+      rescueReady ? el('span', `Pleite? Hol dir jetzt ${fmt(st.RESCUE_CHIPS)} Chips!`)
         : broke ? el('span', 'Wieder verfügbar in ', el('time.js-rescue', countdown(st.rescueIn())))
-          : el('span', `Wenn du unter ${fmt(st.BROKE_BELOW)} Chips fällst: 1.000 Chips pro Stunde`)),
+          : el('span', `Wenn du unter ${fmt(st.BROKE_BELOW)} Chips fällst: ${fmt(st.RESCUE_CHIPS)} Chips alle 30 Minuten`)),
     rescueReady ? el('span.bonus-card__cta', 'HOLEN') : el('span.bonus-card__done', broke ? '⏳' : '🙂'));
     bonus.replaceChildren(daily, rescue);
   };
