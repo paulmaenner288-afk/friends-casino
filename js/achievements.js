@@ -2,6 +2,11 @@
 
 import * as st from './state.js';
 
+const GAME_COUNT = Object.keys(st.GAMES).length;
+const played = (s) => Object.keys(st.GAMES).filter((k) => (s.stats.rounds[k] || 0) > 0).length;
+const c = (s, k) => s.stats.c[k] || 0;
+const once = (id, icon, name, desc, key) => ({ id, icon, name, desc, test: (s) => c(s, key) >= 1 });
+
 export const ACHIEVEMENTS = [
   { id: 'first', icon: '🎉', name: 'Willkommen!', desc: 'Spiele deine erste Runde.', test: (s) => st.totalRounds(s) >= 1 },
   { id: 'jackpot', icon: '💰', name: 'Erster Jackpot', desc: 'Knacke den Jackpot am Spielautomaten.', test: (s) => s.stats.c.jackpots >= 1 },
@@ -21,7 +26,7 @@ export const ACHIEVEMENTS = [
   { id: 'split', icon: '✂️', name: 'Split-Meister', desc: 'Gewinne beide Hände nach einem Split.', test: (s) => s.stats.c.splitBoth >= 1 },
   { id: 'bluff', icon: '😎', name: 'Bluff-Künstler', desc: 'Gewinne 10 Pots, ohne Karten zu zeigen.', test: (s) => s.stats.c.foldWins >= 10, progress: (s) => [s.stats.c.foldWins, 10] },
   { id: 'monster', icon: '🦖', name: 'Monsterhand', desc: 'Gewinne beim Poker mit Full House oder besser.', test: (s) => s.stats.c.monster >= 1 },
-  { id: 'allround', icon: '🌈', name: 'Allrounder', desc: 'Spiele jedes Spiel mindestens einmal.', test: (s) => Object.values(s.stats.rounds).every((n) => n > 0), progress: (s) => [Object.values(s.stats.rounds).filter((n) => n > 0).length, 6] },
+  { id: 'allround', icon: '🌈', name: 'Allrounder', desc: `Spiele jedes der ${GAME_COUNT} Spiele mindestens einmal.`, test: (s) => played(s) >= GAME_COUNT, progress: (s) => [played(s), GAME_COUNT] },
   { id: 'marathon', icon: '🏃', name: 'Dauerzocker', desc: 'Spiele 500 Runden.', test: (s) => st.totalRounds(s) >= 500, progress: (s) => [st.totalRounds(s), 500] },
 { id: 'freespins', icon: '🍀', name: 'Freispiel-Glück', desc: 'Löse am Automaten Freispiele aus (3 Bonus-Symbole).', test: (s) => s.stats.c.freeSpins >= 1 },
 { id: 'upgrade', icon: '🎡', name: 'Upgrade!', desc: 'Dreh das Upgrade-Rad auf 20 Freispiele.', test: (s) => s.stats.c.fsUpgrades >= 1 },
@@ -31,6 +36,39 @@ export const ACHIEVEMENTS = [
 { id: 'risk', icon: '🎲', name: 'Risikofreudig', desc: 'Gewinne 10-mal ein Risiko.', test: (s) => s.stats.c.gambleWins >= 10, progress: (s) => [s.stats.c.gambleWins || 0, 10] },
 { id: 'friends', icon: '🤝', name: 'Freundeskreis', desc: 'Füge 3 Freunde hinzu.', test: (s) => (s.friends || []).length >= 3, progress: (s) => [(s.friends || []).length, 3] },
 { id: 'duel', icon: '⚔️', name: 'Duellant', desc: 'Gewinne ein Slot-Duell gegen einen Freund.', test: (s) => s.stats.c.duelsWon >= 1 },
+  // ---- neue Spiele
+  { id: 'explorer', icon: '🧭', name: 'Entdecker', desc: 'Spiele 10 verschiedene Spiele.', test: (s) => played(s) >= 10, progress: (s) => [played(s), 10] },
+  once('natural', '🎴', 'Natürlich!', 'Gewinne beim Baccarat mit einer Natural (8 oder 9 aus zwei Karten).', 'bacNatural'),
+  once('vpquads', '🀄', 'Vierling', 'Bekomme beim Video-Poker einen Vierling oder besser.', 'vpQuads'),
+  once('royal', '👑', 'Royal Flush', 'Zieh beim Video-Poker einen Royal Flush.', 'vpRoyal'),
+  once('tcpstraight', '🂠', 'Dreier-Straße', 'Bekomme beim Three Card Poker eine Straße oder besser.', 'tcpStraight'),
+  once('csflush', '🏝️', 'Karibik-Flush', 'Gewinne beim Caribbean Stud mit Flush oder besser.', 'csFlush'),
+  once('lirfull', '🎢', 'Volle Fahrt', 'Bekomme bei Let It Ride ein Full House oder besser.', 'lirFull'),
+  { id: 'paigow', icon: '🀅', name: 'Zwei Hände, ein Sieg', desc: 'Gewinne 10 Runden Pai Gow Poker.', test: (s) => c(s, 'pgWins') >= 10, progress: (s) => [c(s, 'pgWins'), 10] },
+  { id: 'hilo', icon: '↕️', name: 'Kartenleser', desc: 'Schaffe beim Hi-Lo 8 richtige Tipps in Folge.', test: (s) => c(s, 'hiloBest') >= 8, progress: (s) => [c(s, 'hiloBest'), 8] },
+  once('war', '🛡️', 'Kriegsheld', 'Zieh bei Casino War in den Krieg und gewinne.', 'warWins'),
+  once('dttie', '🐉', 'Patt!', 'Gewinne bei Dragon Tiger die Unentschieden-Wette.', 'dtTie'),
+  once('rdtrips', '🐕', 'Red-Dog-Drilling', 'Triff bei Red Dog einen Drilling.', 'rdTrips'),
+  once('abfirst', '🪷', 'Blitzstart', 'Gewinne bei Andar Bahar schon mit der ersten oder zweiten Karte.', 'abFirst'),
+  once('craps', '🎲', 'Point getroffen', 'Gewinne bei Craps die Pass Line, nachdem ein Point steht.', 'crapsPoint'),
+  once('sicbo', '🀫', 'Dreifach-Glück', 'Gewinne beim Sic Bo eine Drillings-Wette.', 'sicboTriple'),
+  once('chuck', '🎪', 'Käfig-Drilling', 'Deine Zahl fällt bei Chuck-a-Luck dreimal.', 'calTriple'),
+  once('wheel48', '🎯', 'Rad-Volltreffer', 'Triff beim Glücksrad das ×48-Feld.', 'wheelTop'),
+  once('dice', '🔬', 'Scharfschütze', 'Gewinne beim Dice mit 5 % Chance oder weniger.', 'diceLong'),
+  once('limbo', '🚀', 'Zum Mond', 'Triff beim Limbo ein Ziel von 100× oder höher.', 'limboHigh'),
+  once('crash', '📈', 'Höhenflug', 'Steig beim Crash bei 10× oder höher aus.', 'crashHigh'),
+  once('mines', '💣', 'Minenräumer', 'Deck in einer Mines-Runde 10 Diamanten auf.', 'minesDeep'),
+  once('tower', '🗼', 'Gipfelstürmer', 'Klettere beim Tower bis ganz nach oben.', 'towerTop'),
+  once('chicken', '🐔', 'Über alle Spuren', 'Bring das Huhn sicher über alle zehn Spuren.', 'chickenAll'),
+  once('plinko', '🔻', 'Randtreffer', 'Lande die Plinko-Kugel ganz außen.', 'plinkoEdge'),
+  once('pusher', '🪙', 'Goldmünze', 'Schieb beim Münzschieber die Goldmünze (×20) über die Kante.', 'pushGold'),
+  once('horse', '🏇', 'Außenseiter', 'Gewinne mit dem Pferd, das ×48 zahlt.', 'horseLong'),
+  once('keno', '🔢', 'Keno-Volltreffer', 'Gewinne beim Keno das 100-Fache oder mehr.', 'kenoBig'),
+  once('lotto', '🎱', 'Vier Richtige', 'Hab beim Lotto 4 Richtige oder mehr.', 'lottoFour'),
+  once('bingo', '🅱️', 'Dreifach-Bingo', 'Schaffe beim Bingo 3 Linien auf einer Karte.', 'bingoTriple'),
+  once('mptable', '👥', 'Pokerrunde', 'Setz dich mit Freunden an einen Poker-Tisch.', 'mpTables'),
+  once('mppot', '🤑', 'Freunde abgezockt', 'Gewinne einen Pot gegen deine Freunde.', 'mpPots'),
+  { id: 'mphands', icon: '🍻', name: 'Stammtisch', desc: 'Spiel 100 Hände Poker mit Freunden.', test: (s) => c(s, 'mpHands') >= 100, progress: (s) => [c(s, 'mpHands'), 100] },
 ];
 
 /** Neue Abzeichen freischalten → Liste der neuen. */

@@ -138,6 +138,40 @@ export async function fetchFriends(ids) {
   }
 }
 
+// ---------- Freundschaften (Anfragen liegen auf dem Server)
+const hexOf = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (text) => hexOf(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+
+/** Code für den eigenen Freundes-Link; der Server leitet ihn genauso aus dem Token-Hash ab. */
+export async function inviteCode() {
+  const S = st.player();
+  return (await sha256(`${await sha256(S.token)}:invite`)).slice(0, 12);
+}
+export const fetchFriendships = () => call('/friendships');
+export async function requestFriend(to, code) {
+  await push();
+  return call('/friendships', { method: 'POST', body: code ? { to, code } : { to } });
+}
+export const answerFriend = (id, accept) => call(`/friendships/${encodeURIComponent(id)}`, { method: 'PUT', body: { accept } });
+export const dropFriend = (id) => call(`/friendships/${encodeURIComponent(id)}`, { method: 'DELETE' });
+export const uploadLegacyFriends = (ids) => call('/friendships/legacy', { method: 'POST', body: { ids } });
+
+// ---------- Poker gegen Freunde (Tisch liegt auf dem Server)
+export async function fetchPokerTables() {
+  return (await call('/poker')).tables || [];
+}
+export async function createPokerTable(invite, buyIn) {
+  await push();
+  return (await call('/poker', { method: 'POST', body: { invite, buyIn } })).table;
+}
+export async function fetchPokerTable(id) {
+  return (await call(`/poker/${encodeURIComponent(id)}`)).table;
+}
+export async function pokerCommand(id, cmd, amount = 0) {
+  if (cmd === 'join' || cmd === 'rebuy') await push();
+  return call(`/poker/${encodeURIComponent(id)}`, { method: 'POST', body: { cmd, amount } });
+}
+
 export async function fetchDuels() {
   const data = await call('/duels');
   return data.duels || [];

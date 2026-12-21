@@ -4,16 +4,16 @@ import { el, fmt, sleep, calm } from '../util.js';
 import { randInt } from '../rng.js';
 import * as st from '../state.js';
 import { sfx } from '../audio.js';
-import { betSelector, gameHeader } from '../ui.js';
+import { betSelector, savedBet, gameHeader } from '../ui.js';
 import { confetti, toast, floatText, coinRain } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
 
-const BETS = [10, 50, 100, 500, 1000];
+const BETS = [10, 50, 100, 500, 1000, 5000];
 
 export function mount(root) {
-  let bet = Number(localStorage.getItem('friendsCasino.flipBet')) || 100;
-  if (!BETS.includes(bet)) bet = 100;
+  const MAX = st.maxBet('coinflip');
+  let bet = savedBet('friendsCasino.flipBet', BETS, 100, MAX);
   let pick = 'kopf';
   let flipping = false;
   let angle = 0;
@@ -33,7 +33,7 @@ export function mount(root) {
     type: 'button', 'data-k': k, 'aria-pressed': String(k === pick),
     onclick: () => { if (flipping) return; pick = k; sfx.click(); paintChoice(); },
   }, k === 'kopf' ? '👑 KOPF' : '① ZAHL')));
-  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem('friendsCasino.flipBet', v); paintAfford(); });
+  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem('friendsCasino.flipBet', v); paintAfford(); }, 'Einsatz', { max: MAX });
   const flipBtn = el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: flip }, 'WERFEN!');
   const hint = el('div');
   const offer = offerSpot('coinflip');

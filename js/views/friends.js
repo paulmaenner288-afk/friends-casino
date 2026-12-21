@@ -1,9 +1,10 @@
-// Freunde: Freundesliste, Vergleich, Highlights und Slot-Duelle.
-// Freunde sind nur eine Merkliste auf diesem Gerät (im Spielstand) – Chips werden nie übertragen.
+// Freunde: Freundschaftsanfragen, Freundesliste, Vergleich, Highlights und Slot-Duelle.
+// Freundschaften liegen auf dem Server (Anfrage → Annehmen); Chips werden nie übertragen.
 
 import { el, fmt, fmtShort, ago, safeColor, $$ } from '../util.js';
 import * as st from '../state.js';
-import { fetchBoard, fetchFriends, fetchDuels, createDuel, answerDuel } from '../sync.js';
+import { fetchBoard, fetchFriends, fetchDuels, createDuel, answerDuel, fetchFriendships, requestFriend, answerFriend, dropFriend, uploadLegacyFriends, inviteCode, push, fetchPokerTables } from '../sync.js';
+import { joinTable, declineTable } from '../games/mp-poker.js';
 import { chipIcon, modal, confirmDialog, go } from '../ui.js';
 import { toast, confetti } from '../fx.js';
 import { sfx } from '../audio.js';
@@ -27,7 +28,8 @@ const isToday = (ts) => ts > 0 && new Date(ts).toDateString() === new Date().toD
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '±0');
 const avatar = (p, size = '') => el(`span.avatar${size}`, { style: { '--c': safeColor(p.info && p.info.color) } }, String(p.name || '?').slice(0, 1).toUpperCase());
 
-export const friendLink = () => `${location.origin}${location.pathname}#/freund/${st.player().id}`;
+/** Eigener Freundes-Link mit Einladungscode: Wer ihn öffnet, ist sofort mit dir befreundet. */
+export const friendLink = async () => `${location.origin}${location.pathname}#/freund/${st.player().id}.${await inviteCode()}`;
 
 /** Spieler als „ich“ im selben Format wie die Server-Daten. */
 function meRow() {
@@ -79,9 +81,20 @@ function settleResults(list) {
   }
 }
 
+// Freundschaftsanfragen (vom Server)
+let social = { incoming: [], outgoing: [], poker: [], ok: null };
+export const socialState = () => social;
+const extraBadges = new Map();
+/** Weitere Zähler für das Freunde-Symbol (z. B. Poker-Einladungen). */
+export function setBadgeCount(key, n) {
+  extraBadges.set(key, n);
+  paintBadge();
+}
+
 function paintBadge() {
   const me = st.player();
-  const n = me ? duelCache.filter((d) => d.to === me.id && d.status === 'open').length : 0;
+  const n = (me ? duelCache.filter((d) => d.to === me.id && d.status === 'open').length : 0)
+    + social.incoming.length + social.poker.length + [...extraBadges.values()].reduce((a, b) => a + b, 0);
   $$('[data-nav="freunde"]').forEach((a) => {
     if (n) a.dataset.badge = String(n);
     else delete a.dataset.badge;
@@ -102,26 +115,79 @@ export async function refreshDuels() {
   return duelCache;
 }
 
-/** Im Hintergrund nach neuen Herausforderungen und Ergebnissen schauen. */
-export function startDuelWatch() {
-  if (watchTimer) return;
-  setTimeout(refreshDuels, 2500);
-  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshDuels(); }, 60000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshDuels(); });
+/** Anfragen und Freundesliste vom Server holen. Alte, nur lokal gemerkte Freunde werden einmalig übernommen. */
+export async function refreshFriendships() {
+  if (!st.registered()) return social;
+  try {
+    if (!st.friendsSynced()) {
+      const mine = st.friends();
+      if (mine.length) {
+        await push();
+        await uploadLegacyFriends(mine);
+      }
+      st.markFriendsSynced();
+    }
+    const [r, pk] = await Promise.all([fetchFriendships(), fetchPokerTables().catch(() => null)]);
+    social = { incoming: r.incoming || [], outgoing: r.outgoing || [], poker: pk ? pk.filter((t) => t.st === 'invited') : social.poker, ok: true };
+    st.setFriends(r.friends || []);
+  } catch {
+    social = { ...social, ok: false };
+  }
+  paintBadge();
+  duelListeners.forEach((fn) => fn(duelCache));
+  return social;
 }
 
-/** Einladungslink #/freund/<id>: merken (auch vor der Anmeldung) und eintragen. */
-export function rememberInvite(id) {
-  if (st.ID_RE.test(id)) sessionStorage.setItem(INVITE_KEY, id);
+export const refreshSocial = () => Promise.all([refreshDuels(), refreshFriendships()]);
+
+/** Im Hintergrund nach Anfragen, Herausforderungen und Ergebnissen schauen. */
+export function startDuelWatch() {
+  if (watchTimer) return;
+  setTimeout(refreshSocial, 2500);
+  window.addEventListener('fc:social', () => refreshFriendships());
+  watchTimer = setInterval(() => { if (document.visibilityState === 'visible') refreshSocial(); }, 45000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshSocial(); });
 }
-export function applyInvite() {
-  const id = sessionStorage.getItem(INVITE_KEY);
-  if (!id || !st.registered()) return false;
+
+/** Freundschaftsanfrage senden (Name-Suche, Rangliste). → 'pending' | 'friends' | null */
+export async function sendFriendRequest(p) {
+  try {
+    const r = await requestFriend(p.id);
+    sfx.chip();
+    if (r.status === 'friends') toast(`Du und ${p.name} seid jetzt befreundet! 🤝`, 'win', 3500);
+    else toast(`Anfrage an ${p.name} gesendet. Sobald sie angenommen wird, seid ihr befreundet.`, 'win', 3500);
+    await refreshFriendships();
+    return r.status;
+  } catch (e) {
+    sfx.error();
+    toast(e.status === 429 ? 'Du hast schon viele offene Anfragen – warte, bis einige beantwortet sind.' : 'Die Anfrage konnte nicht gesendet werden. Ist der Server erreichbar?', 'warn', 3500);
+    return null;
+  }
+}
+
+const INVITE_RE = /^([a-z0-9]{8,40})(?:\.([0-9a-f]{12}))?$/;
+
+/** Einladungslink #/freund/<id>.<code>: merken (auch vor der Anmeldung) und danach einlösen. */
+export function rememberInvite(raw) {
+  if (INVITE_RE.test(raw)) sessionStorage.setItem(INVITE_KEY, raw);
+}
+export async function applyInvite() {
+  const raw = sessionStorage.getItem(INVITE_KEY);
+  if (!raw || !st.registered()) return false;
   sessionStorage.removeItem(INVITE_KEY);
+  const [, id, code] = raw.match(INVITE_RE) || [];
+  if (!id) return false;
   if (id === st.player().id) { toast('Das ist dein eigener Freundes-Link 😉', 'info'); return false; }
-  if (st.addFriend(id)) { toast('Neuer Freund hinzugefügt! 🤝', 'win', 3500); return true; }
-  toast('Ihr seid schon befreundet.', 'info');
-  return false;
+  try {
+    const r = await requestFriend(id, code);
+    if (r.status === 'friends') toast('Ihr seid jetzt befreundet! 🤝', 'win', 3500);
+    else toast('Freundschaftsanfrage gesendet – sobald sie angenommen wird, seid ihr befreundet.', 'info', 4000);
+    await refreshFriendships();
+    return r.status === 'friends';
+  } catch (e) {
+    toast(e.status === 404 ? 'Diesen Spieler gibt es (noch) nicht auf dem Server.' : 'Der Freundes-Link konnte gerade nicht eingelöst werden. Versuch es später noch einmal.', 'warn', 4000);
+    return false;
+  }
 }
 
 // ---------------------------------------------------------------- Seite „Freunde“
@@ -135,7 +201,7 @@ export function mount(root) {
 
   const head = el('div.page-head',
     el('h1.page-title', '🤝 Freunde'),
-    el('p.page-sub', 'Füge Freunde hinzu, schau, wie sie abschneiden, und fordere sie zum Slot-Duell heraus.'));
+    el('p.page-sub', 'Schick Freundschaftsanfragen, schau, wie deine Freunde abschneiden, und fordere sie heraus.'));
 
   // Freund hinzufügen
   const search = el('input.input.fsearch', {
@@ -146,24 +212,72 @@ export function mount(root) {
     el('div.panel__head', el('h2', '➕ Freund hinzufügen')),
     search, results,
     el('div.fadd__link',
-      el('p', 'Oder schick deinen Freundes-Link – wer ihn öffnet, hat dich sofort in der Liste.'),
+      el('p', 'Oder schick deinen Freundes-Link – wer ihn öffnet, ist sofort mit dir befreundet.'),
       el('button.btn.btn--cyan', { type: 'button', onclick: shareLink }, '🔗 Freundes-Link teilen')));
 
+  const reqPanel = el('section.panel.freqs');
   const duelPanel = el('section.panel.fduels');
   const todayPanel = el('section.panel.ftoday');
   const grid = el('div.fgrid');
-  root.append(head, el('div.friends', el('div.friends__side', addPanel, duelPanel), el('div.friends__main', todayPanel, grid)));
+  root.append(head, el('div.friends', el('div.friends__side', reqPanel, addPanel, duelPanel), el('div.friends__main', todayPanel, grid)));
+
+  // ---------- Anfragen
+  const busy = new Set();
+  async function act(id, fn, okText) {
+    if (busy.has(id)) return;
+    busy.add(id);
+    try {
+      await fn();
+      if (okText) toast(okText, 'win', 3000);
+    } catch {
+      sfx.error();
+      toast('Das hat nicht geklappt. Ist der Server erreichbar?', 'warn');
+    }
+    busy.delete(id);
+    await refreshFriendships();
+    load();
+  }
+  const acceptReq = (r) => act(r.id, () => answerFriend(r.id, true).then(() => sfx.win()), `Du und ${r.name} seid jetzt befreundet! 🤝`);
+  const declineReq = (r) => act(r.id, () => answerFriend(r.id, false), null);
+  const withdrawReq = (r) => act(r.id, () => dropFriend(r.id), `Anfrage an ${r.name} zurückgezogen.`);
+
+  function paintRequests() {
+    const { incoming, outgoing, poker } = social;
+    reqPanel.hidden = !incoming.length && !outgoing.length && !poker.length;
+    const row = (r, ...btns) => el('div.freq', avatar(r), el('div.freq__who', el('b', r.name), el('small', ago(r.created))), el('div.freq__btns', ...btns));
+    reqPanel.replaceChildren(
+      el('div.panel__head', el('h2', poker.length && !incoming.length && !outgoing.length ? '📨 Einladungen' : '📨 Freundschaftsanfragen'), incoming.length + poker.length ? el('span.freqs__count', String(incoming.length + poker.length)) : ''),
+      poker.length ? el('h3.fduels__sub', '🃏 Poker-Einladungen') : '',
+      ...poker.map((t) => el('div.freq.freq--poker',
+        el('span.avatar', '🃏'),
+        el('div.freq__who', el('b', `${t.hostName} lädt zum Poker ein`), el('small', `Buy-in ${fmt(t.buyIn)} · Blinds ${fmt(t.sb)}/${fmt(t.bb)}`)),
+        el('div.freq__btns',
+          el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => joinTable(t) }, 'Mitspielen'),
+          el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: () => act(t.id, () => declineTable(t), null) }, 'Ablehnen')))),
+      incoming.length ? el('h3.fduels__sub', 'An dich') : '',
+      ...incoming.map((r) => row(r,
+        el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => acceptReq(r) }, 'Annehmen'),
+        el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: () => declineReq(r) }, 'Ablehnen'))),
+      outgoing.length ? el('h3.fduels__sub', 'Von dir gesendet') : '',
+      ...outgoing.map((r) => row(r,
+        el('span.freq__sent', 'Anfrage gesendet'),
+        el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: () => withdrawReq(r) }, 'Zurückziehen'))));
+  }
 
   // ---------- Suche
   function paintSearch() {
     const q = search.value.trim().toLowerCase();
     const me = st.player();
-    const cands = board.filter((p) => p.id !== me.id && !st.friends().includes(p.id));
+    const sent = new Set(social.outgoing.map((r) => r.id));
+    const asked = new Map(social.incoming.map((r) => [r.id, r]));
+    const cands = board.filter((p) => p.id !== me.id && !st.friends().includes(p.id) && (q || !sent.has(p.id)));
     const list = (q ? cands.filter((p) => p.name.toLowerCase().includes(q)) : cands).slice(0, q ? 8 : 4);
     const rows = list.map((p) => el('div.fsearch__row',
       avatar(p),
       el('div.fsearch__who', el('b', p.name), el('small', chipIcon(), fmt(p.chips))),
-      el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => add(p) }, '+ Hinzufügen')));
+      asked.has(p.id) ? el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => acceptReq(asked.get(p.id)) }, 'Annehmen')
+        : sent.has(p.id) ? el('span.freq__sent', 'Anfrage gesendet')
+          : el('button.btn.btn--gold.btn--sm', { type: 'button', onclick: () => add(p) }, '+ Anfrage')));
     let empty = null;
     if (!rows.length) {
       empty = el('p.fsearch__empty', boardOk === false ? 'Server gerade nicht erreichbar.'
@@ -173,17 +287,19 @@ export function mount(root) {
     results.replaceChildren(!q && rows.length ? el('small.fsearch__hint', 'Vorschläge aus der Rangliste') : '', ...rows, empty || '');
   }
 
-  function add(p) {
-    if (!st.addFriend(p.id)) return;
-    data.set(p.id, p);
-    sfx.chip();
-    toast(`${p.name} ist jetzt in deiner Freundesliste! 🤝`, 'win');
+  async function add(p) {
+    if (busy.has(p.id)) return;
+    busy.add(p.id);
+    const status = await sendFriendRequest(p);
+    busy.delete(p.id);
+    if (status === 'friends') data.set(p.id, p);
     paintAll();
   }
 
   async function shareLink() {
-    const url = friendLink();
     sfx.click();
+    let url;
+    try { url = await friendLink(); } catch { toast('Der Link konnte nicht erstellt werden.', 'warn'); return; }
     if (navigator.share) {
       try { await navigator.share({ title: 'Friends Casino', text: `Spiel mit mir im Friends Casino – hier kannst du mich als Freund hinzufügen:`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
@@ -204,7 +320,7 @@ export function mount(root) {
     if (rows.length === 1) {
       todayPanel.replaceChildren(head2, el('div.fempty',
         el('div.fempty__icon', '🤝'),
-        el('p', el('b', 'Noch keine Freunde.'), ' Such nach ihrem Namen oder schick deinen Freundes-Link. Dann siehst du hier, wie sie heute abschneiden.')));
+        el('p', el('b', 'Noch keine Freunde.'), ' Such nach ihrem Namen und schick eine Anfrage – oder teil deinen Freundes-Link. Dann siehst du hier, wie sie heute abschneiden.')));
       return;
     }
     todayPanel.replaceChildren(head2, el('ol.ftoday__list', rows.map((p, i) => {
@@ -261,8 +377,13 @@ export function mount(root) {
     return el('button.btn.btn--ghost.btn--sm.fcard__remove', {
       type: 'button', 'aria-label': `${name} entfernen`,
       onclick: async () => {
-        const ok = await confirmDialog(`${name} aus deiner Freundesliste entfernen?`, { ok: 'Entfernen', cancel: 'Behalten', title: 'Freund entfernen?' });
+        const ok = await confirmDialog(`${name} aus deiner Freundesliste entfernen? Ihr seid dann auf beiden Seiten nicht mehr befreundet.`, { ok: 'Entfernen', cancel: 'Behalten', title: 'Freund entfernen?' });
         if (!ok || !alive) return;
+        try {
+          await dropFriend(id);
+        } catch (e) {
+          if (e.status !== 404) { toast('Entfernen hat nicht geklappt. Ist der Server erreichbar?', 'warn'); return; }
+        }
         st.removeFriend(id);
         data.delete(id);
         paintAll();
@@ -367,7 +488,6 @@ export function mount(root) {
       toast(`Für dieses Duell brauchst du ${fmt(d.bet * DUEL_SPINS)} Chips.`, 'warn', 3500);
       return;
     }
-    st.addFriend(d.from);
     pendingDuel = { role: 'to', id: d.id, from: d.from, name: d.fromName, machine: d.machine, bet: d.bet };
     go('duell');
   }
@@ -385,6 +505,7 @@ export function mount(root) {
 
   function paintAll() {
     if (!alive) return;
+    paintRequests();
     paintToday();
     paintGrid();
     paintSearch();
@@ -412,7 +533,7 @@ export function mount(root) {
 
   paintAll();
   load();
-  refreshDuels();
+  refreshSocial();
   const offDuels = onDuels(() => alive && paintAll());
   const offFriends = st.on('friends', () => alive && paintAll());
   const timer = setInterval(load, 20000);

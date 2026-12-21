@@ -9,14 +9,16 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 |---|---|---|
 | **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln). 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20 | 95,9–96,7 % (exakt berechnet, inkl. Freispiele) |
 | **Blackjack** | 6 Decks, Dealer zieht bis 16 / steht ab 17, Blackjack 3:2, Double, Split bis 4 Hände | ≈ 99,5 % mit guter Strategie |
-| **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner, Side-Pots, Split-Pots | 100 % (keine Gebühr) |
+| **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner – oder live mit 2–6 Freunden (Server mischt und wertet aus), Side-Pots, Split-Pots | 100 % (keine Gebühr) |
 | **Roulette** | Europäisch (0–36), Zahlen, Rot/Schwarz, Gerade/Ungerade, Dutzende, Kolonnen, Hälften | 97,3 % |
 | **Rubbellos** | 3 gleiche Symbole gewinnen, bis 100× | 90 % |
 | **Coin Flip** | Kopf oder Zahl, Gewinn verdoppelt | 100 % |
+| **27 weitere Spiele** | Karten (Baccarat, Video-Poker, Three Card, Caribbean Stud, Let It Ride, Pai Gow, Hi-Lo, Casino War, Dragon Tiger, Red Dog, Andar Bahar), Tisch (Craps, Sic Bo, Chuck-a-Luck, Glücksrad), Schnelle Spiele (Dice, Limbo, Crash, Mines, Tower, Hühnerstraße, Plinko, Pferderennen, Münzschieber), Lotterie (Keno, Lotto, Bingo) | jeweils auf der Regeln-Seite |
 
 Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (1.000 pro Stunde, wenn du pleite bist),
-gemeinsame Rangliste, Freundesliste mit Tagesvergleich, Highlights und Slot-Duellen (10 Spins, keine Chip-Übertragung),
-Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), Profil mit Statistik, 28 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
+gemeinsame Rangliste, Freundschaftsanfragen (oder sofort per Freundes-Link), Tagesvergleich, Highlights und Slot-Duelle (10 Spins, keine Chip-Übertragung),
+Poker-Tische mit Freunden (Einladung mit Buy-in, 30 s Zug-Timer), freie Einsätze, Auto-Spin (10–100 oder bis Stopp),
+Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), Profil mit Statistik, 60 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
 mit dem du deinen Stand auf ein anderes Gerät mitnimmst.
 
 Alle Zufallsergebnisse kommen aus `crypto.getRandomValues` (ohne Verzerrung), Karten werden per Fisher-Yates gemischt.
@@ -30,8 +32,10 @@ css/casino.css        Design
 js/                   App, Zustand, Sound, Effekte, Bonus, Rangliste
 js/games/*-logic.js   Spielregeln ohne Oberfläche (getestet)
 js/games/*.js         Spiel-Oberflächen
-server/worker.js      Ranglisten-Server (Cloudflare Worker + D1)
-server/dev-server.rb  Lokaler Test-Server mit derselben API
+server/worker.js      Server (Cloudflare Worker + D1): Rangliste, Freunde, Duelle, Poker-Tische
+js/games/mp-engine.js Poker-Engine für Freundes-Tische – steht als Kopie auch in server/worker.js
+server/sync-engine.py überträgt die Engine in den Worker (nach jeder Änderung an mp-engine.js ausführen)
+server/dev-server.rb  Lokaler Test-Server mit derselben API (führt die Poker-Engine über jsc aus)
 tests/                Logik-Tests (Browser: tests/index.html)
 ```
 
@@ -66,4 +70,7 @@ Den Link zur GitHub-Pages-Seite an Freunde schicken – fertig.
 - Jeder Spieler hat eine zufällige ID und ein geheimes Token. Nur wer das Token kennt, kann den eigenen Eintrag ändern;
   der Server speichert davon nur einen SHA-256-Hash.
 - Namen sind eindeutig (Groß-/Kleinschreibung egal).
-- Poker spielst du gegen Computer-Gegner, nicht live gegen deine Freunde. Die Rangliste zeigt, wer insgesamt vorne liegt.
+- Poker gibt es gegen Computer-Gegner oder live mit Freunden. Am Freundes-Tisch liegen die Stacks auf dem Server;
+  die App fragt den Tisch etwa jede Sekunde ab. Zug-Timer und nächste Hand werden bei jeder Abfrage nachgeholt.
+- Freundschaften liegen auf dem Server. Eine Anfrage muss angenommen werden; der eigene Freundes-Link enthält einen
+  Code, mit dem man sofort befreundet ist. Entfernen gilt für beide Seiten.

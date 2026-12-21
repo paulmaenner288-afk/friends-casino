@@ -4,7 +4,10 @@ import { el, fmt, sleep, calm } from '../util.js';
 import * as st from '../state.js';
 import { sfx } from '../audio.js';
 import { cardEl, flipCard } from '../cards.js';
-import { chipRack, chipToken, gameHeader, CHIP_VALUES } from '../ui.js';
+import { chipRack, chipToken, gameHeader } from '../ui.js';
+
+/** Jetons am Tisch: dazu ein eigener Wert über „✎“. */
+const TABLE_CHIPS = [10, 50, 100, 500, 1000, 10000, 100000];
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
@@ -54,6 +57,7 @@ export function mount(root) {
   let bet = 0;
   let lastBet = Number(localStorage.getItem('friendsCasino.bjLast')) || 100;
   let chipVal = 100;
+  const MAX = st.maxBet('blackjack');
   let busy = false;
   let alive = true;
 
@@ -73,8 +77,11 @@ export function mount(root) {
   const controls = el('div.table-controls');
   const hint = el('div');
   const offer = offerSpot('blackjack');
-  root.append(gameHeader('Blackjack', 'Klassische Regeln · 6 Decks · Blackjack zahlt 3:2'), table, offer.el, controls, hint,
-    el('details.paytable', el('summary', '📋 Regeln'), el('ul.rules-list',
+  // Tisch und Bedienung passen zusammen in die Bildschirmhöhe (iPad, Handy, Desktop).
+  root.classList.add('view--fit');
+  root.append(gameHeader('Blackjack', 'Klassische Regeln · 6 Decks · Blackjack zahlt 3:2'),
+    el('div.gx.gx--bj', el('div.bj-stage', table), el('div.gx__under', offer.el, hint), el('div.gx__bar.bj-bar', controls)),
+    el('details.paytable.gx__rules', el('summary', '📋 Regeln'), el('ul.rules-list',
       el('li', 'Ziel: näher an 21 als der Dealer, ohne darüber zu kommen. Bildkarten zählen 10, Asse 1 oder 11.'),
       el('li', 'Blackjack (Ass + Zehnerwert mit den ersten zwei Karten) zahlt 3:2, normale Gewinne 1:1.'),
       el('li', 'Der Dealer zieht bis 16 und steht ab 17 – auch bei Soft 17. Hat er Blackjack, ist die Runde sofort vorbei.'),
@@ -124,6 +131,8 @@ export function mount(root) {
     if (!r) { hands.replaceChildren(); return 0; }
     if (rebuild || hands.children.length !== r.hands.length) {
       const old = [...hands.children].map((h) => [...h.querySelectorAll('.card')].map((c) => c.dataset.id));
+      hands.style.setProperty('--n', r.hands.length);
+      hands.classList.toggle('is-many', r.hands.length >= 3);
       hands.replaceChildren(...r.hands.map((h, i) => {
         const box = el('div.bj-hand', el('div.hand'), el('div.bj-hand__meta', el('span.hand-value'), el('span.bj-hand__bet')), el('div.bj-hand__result'));
         const handEl = box.querySelector('.hand');
@@ -166,15 +175,15 @@ export function mount(root) {
     controls.replaceChildren();
     hint.replaceChildren();
     if (!r || r.phase === 'done') {
-      const rack = chipRack(chipVal, (v) => { chipVal = v; addBet(v); });
+      const rack = chipRack(chipVal, (v) => { chipVal = v; addBet(v); }, TABLE_CHIPS, { max: MAX });
       betStack.replaceChildren(...stackFor(bet));
       controls.append(
         el('div.bet-area', el('div.bet-area__label', 'Dein Einsatz'), betStack, el('div.bet-area__num', betNum)),
         rack,
         el('div.btn-row',
           el('button.btn.btn--ghost', { type: 'button', onclick: () => { bet = 0; paintBet(); sfx.click(); }, disabled: busy || bet === 0 }, 'Löschen'),
-          el('button.btn.btn--ghost', { type: 'button', onclick: () => { bet = Math.min(st.chips(), lastBet); paintBet(); sfx.chip(); }, disabled: busy }, `Wie zuletzt (${fmt(lastBet)})`),
-          el('button.btn.btn--ghost', { type: 'button', onclick: () => { bet = Math.min(st.chips(), bet * 2 || chipVal); paintBet(); sfx.chips(); }, disabled: busy }, '×2'),
+          el('button.btn.btn--ghost', { type: 'button', onclick: () => { bet = Math.min(st.chips(), lastBet, MAX); paintBet(); sfx.chip(); }, disabled: busy }, `Wie zuletzt (${fmt(lastBet)})`),
+          el('button.btn.btn--ghost', { type: 'button', onclick: () => { bet = Math.min(st.chips(), bet * 2 || chipVal, MAX); paintBet(); sfx.chips(); }, disabled: busy }, '×2'),
           el('button.btn.btn--gold.btn--lg.js-deal', { type: 'button', onclick: deal, disabled: busy || bet <= 0 || bet > st.chips() }, 'AUSTEILEN')));
       betNum.textContent = fmt(bet);
       if (st.chips() < 10) hint.append(brokeHint());
@@ -195,7 +204,7 @@ export function mount(root) {
   function stackFor(n) {
     const out = [];
     let rest = n;
-    for (const v of [...CHIP_VALUES].reverse()) {
+    for (const v of [1000000, ...TABLE_CHIPS].sort((x, y) => y - x)) {
       while (rest >= v && out.length < 12) { out.push(chipToken(v, { small: true })); rest -= v; }
     }
     return out.map((c, i) => { c.style.setProperty('--i', i); return c; });
@@ -209,6 +218,7 @@ export function mount(root) {
   function addBet(v) {
     if (busy || (r && r.phase !== 'done')) return;
     if (bet + v > st.chips()) { sfx.error(); toast('So viele Chips hast du nicht.', 'warn'); return; }
+    if (bet + v > MAX) { sfx.error(); toast(`Höchsteinsatz: ${fmt(MAX)} Chips pro Hand.`, 'warn'); return; }
     if (r && r.phase === 'done') clearTable();
     bet += v;
     paintBet();

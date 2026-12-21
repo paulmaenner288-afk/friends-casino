@@ -1372,3 +1372,18 @@ h1, h2, h3 { margin: 0; }
 .machine--space { box-shadow: 0 0 0 6px #05071d, 0 0 0 9px var(--cyan), 0 0 60px rgba(45, 226, 230, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
 .machine--west { box-shadow: 0 0 0 6px #241004, 0 0 0 9px var(--orange), 0 0 60px rgba(255, 122, 24, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
 .machine--ocean { box-shadow: 0 0 0 6px #041a33, 0 0 0 9px var(--cyan), 0 0 60px rgba(45, 226, 230, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
+
+/* Freundschaftsanfragen */
+.friend-tag.is-sent { color: var(--cyan); }
+a.friend-add { text-decoration: none; display: inline-block; }
+.friend-add:disabled { opacity: .5; cursor: default; }
+.freqs { border-color: rgba(255, 79, 216, 0.45); }
+.freqs__count { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; display: inline-grid; place-items: center; background: var(--pink); color: #fff; font: 900 12px/1 var(--font); box-shadow: 0 0 10px var(--pink); }
+.freq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 8px 0; border-top: 1px solid rgba(255, 255, 255, 0.06); }
+.freq:first-of-type { border-top: 0; }
+.freq__who { flex: 1 1 90px; min-width: 90px; display: flex; flex-direction: column; }
+.freq__who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.freq__who small { color: var(--muted); font-size: 11px; }
+.freq__btns { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.freq__sent { font-size: 11px; font-weight: 800; color: var(--cyan); white-space: nowrap; }
+.freqs[hidden] { display: none; }

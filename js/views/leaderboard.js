@@ -4,7 +4,7 @@ import { el, fmt, fmtShort, ago, safeColor } from '../util.js';
 import * as st from '../state.js';
 import { fetchBoard, push, syncStatus, onSync } from '../sync.js';
 import { chipIcon } from '../ui.js';
-import { toast } from '../fx.js';
+import { sendFriendRequest, socialState, refreshFriendships } from './friends.js';
 
 const STATUS_TEXT = {
   online: 'Live verbunden',
@@ -43,10 +43,13 @@ export function mount(root) {
   const friendBtn = (p) => {
     if (p.id === st.player().id) return null;
     if (st.friends().includes(p.id)) return el('span.friend-tag', '🤝 Freund');
+    const soc = socialState();
+    if (soc.outgoing.some((r) => r.id === p.id)) return el('span.friend-tag.is-sent', '✉️ Anfrage gesendet');
+    if (soc.incoming.some((r) => r.id === p.id)) return el('a.friend-add', { href: '#/freunde' }, '📨 Anfrage ansehen');
     return el('button.friend-add', {
-      type: 'button', 'aria-label': `${p.name} als Freund hinzufügen`,
-      onclick: () => { if (st.addFriend(p.id)) { toast(`${p.name} ist jetzt dein Freund! 🤝`, 'win'); load(); } },
-    }, '+ Freund');
+      type: 'button', 'aria-label': `${p.name} eine Freundschaftsanfrage schicken`,
+      onclick: async (e) => { e.currentTarget.disabled = true; await sendFriendRequest(p); load(); },
+    }, '+ Anfrage');
   };
 
   const render = (players, offline) => {
@@ -85,7 +88,7 @@ export function mount(root) {
     }
   };
   render([], false);
-  push().finally(load);
+  push().finally(() => refreshFriendships().finally(load));
   const timer = setInterval(load, 15000);
   return () => { alive = false; clearInterval(timer); offSync(); };
 }

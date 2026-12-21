@@ -6,11 +6,12 @@ import { randInt } from '../rng.js';
 import * as st from '../state.js';
 import { sfx } from '../audio.js';
 import { symSvg } from '../symbols.js';
-import { betSelector, gameHeader, chipIcon, modal } from '../ui.js';
+import { betSelector, savedBet, gameHeader, chipIcon, modal } from '../ui.js';
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerBar, openGamble } from '../gamble.js';
 import * as L from './slots-logic.js';
+import { autoButton } from './kit.js';
 
 const { MACHINES, MACHINE_ORDER, SYMBOL_NAMES, LINE_COLORS, BETS, UPGRADE_SEGMENTS } = L;
 const NS = 'http://www.w3.org/2000/svg';
@@ -64,12 +65,11 @@ function mountHall(root) {
 export function mountMachine(root, m, opts = {}) {
   const duel = opts.duel || null;
   const F = m.feature;
-  let bet = duel ? duel.bet : Number(localStorage.getItem(betKey(m.id))) || 100;
-  if (!BETS.includes(bet)) bet = 100;
+  const MAX = st.maxBet('slots');
+  let bet = duel ? duel.bet : savedBet(betKey(m.id), BETS, 100, MAX);
   let grid = L.spin(m);
   let spinning = false;
   let pending = null;
-  let auto = 0;
   let cycleTimer = null;
   let alive = true;
   let fs = null;
@@ -113,8 +113,9 @@ export function mountMachine(root, m, opts = {}) {
   const winNum = el('span.lcd__num', '0');
   const msg = el('div.machine__msg', { 'aria-live': 'polite' }, 'Viel Glück!');
   const spinBtn = el('button.spin-btn', { type: 'button', 'aria-label': 'Drehen' }, el('span', 'SPIN'));
-  const autoBtn = el('button.btn.btn--ghost.btn--sm.auto-btn', { type: 'button', 'aria-pressed': 'false' }, 'AUTO ×10');
-  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem(betKey(m.id), v); paintPaytable(); paintAfford(); }, 'Einsatz');
+  // Auto-Spin: Anzahl wählbar; hält bei Freispielen, zu wenig Chips, großem Gewinn und beim Verlassen an.
+  const autoCtl = autoButton({ label: 'AUTO', bigAt: 30, onStart: () => { if (!spinning) spin(); } });
+  const betSel = betSelector(BETS, bet, (v) => { bet = v; localStorage.setItem(betKey(m.id), v); paintPaytable(); paintAfford(); }, 'Einsatz', { max: MAX });
   const lineBetInfo = el('small.muted');
   const hint = el('div');
   const offerSlot = el('div.offer-slot');
@@ -147,7 +148,7 @@ export function mountMachine(root, m, opts = {}) {
       duel
         ? el('div.control-group', el('span.control-label', 'Duell-Einsatz'), el('b.duel-bet', chipIcon(), fmt(bet)))
         : el('div.control-group', el('span.control-label', 'Einsatz'), betSel, lineBetInfo),
-      el('div.control-group.control-group--spin', spinBtn, autoBtn)),
+      el('div.control-group.control-group--spin', spinBtn, autoCtl.el)),
     offerSlot,
     hint);
 
@@ -158,7 +159,8 @@ export function mountMachine(root, m, opts = {}) {
   // ---------- Gewinntabelle
   function paintPaytable() {
     const lineBet = noLines(m) ? bet / m.coins : bet / m.lines.length;
-    lineBetInfo.textContent = m.ways ? `${fmt(lineBet)} pro Weg` : m.anywhere ? `${fmt(bet)} Gesamteinsatz` : `${fmt(lineBet)} pro Linie`;
+    const lb = lineBet.toLocaleString('de-DE', { maximumFractionDigits: 2 });
+    lineBetInfo.textContent = m.ways ? `${lb} pro Weg` : m.anywhere ? `${fmt(bet)} Gesamteinsatz` : `${lb} pro Linie`;
     const counts = [...new Set(Object.values(m.pays).flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
     const rows = Object.keys(m.pays).reverse().map((s) => el('div.pay-row', { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(s) }),
@@ -200,7 +202,7 @@ export function mountMachine(root, m, opts = {}) {
     const ok = st.chips() >= bet;
     const duelOver = duel && (duelLeft <= 0 || duelDone);
     spinBtn.disabled = spinning || !!fs || !ok || duelOver;
-    autoBtn.disabled = !!fs || duelOver;
+    autoCtl.disable(!!fs || duelOver || (!ok && !autoCtl.running));
     spinBtn.firstChild.textContent = fs ? 'FREE' : 'SPIN';
     hint.replaceChildren(ok || fs || duelOver ? '' : brokeHint());
     if (duelBar) {
@@ -346,8 +348,8 @@ export function mountMachine(root, m, opts = {}) {
     dismissOffer();
     if (!st.take(bet)) {
       sfx.error();
-      toast('Nicht genug Chips für diesen Einsatz.', 'warn');
-      stopAuto();
+      toast(autoCtl.running ? 'Auto-Spin angehalten: nicht genug Chips.' : 'Nicht genug Chips für diesen Einsatz.', 'warn');
+      autoCtl.stop();
       paintAfford();
       return;
     }
@@ -357,7 +359,7 @@ export function mountMachine(root, m, opts = {}) {
     clearLines();
     machine.classList.remove('is-winning', 'is-jackpot');
     winNum.textContent = '0';
-    msg.textContent = auto ? `Auto-Spin … noch ${auto - 1}` : 'Die Walzen drehen …';
+    msg.textContent = !autoCtl.running ? 'Die Walzen drehen …' : autoCtl.left === Infinity ? 'Auto-Spin …' : `Auto-Spin … noch ${autoCtl.left - 1}`;
     sfx.spinStart();
 
     const raw = L.spin(m);
@@ -383,22 +385,19 @@ export function mountMachine(root, m, opts = {}) {
     spinning = false;
     paintAfford();
     if (feat && alive) {
-      stopAuto();
+      autoCtl.stop(autoCtl.running ? 'Auto-Spin angehalten: Freispiele!' : '');
       await runFeature(feat);
       if (!alive) return;
     }
     paintAfford();
-    if (duel) {
-      if (duelLeft <= 0) { stopAuto(); await finishDuel(); return; }
-    } else if (res.total > 0 && !feat && auto <= 1) showOffer(res.total);
-    if (auto > 0) {
-      auto--;
-      autoBtn.textContent = auto > 0 ? `STOP (${auto})` : 'AUTO ×10';
-      autoBtn.setAttribute('aria-pressed', String(auto > 0));
-      if (auto > 0 && res.tier !== 'jackpot' && res.tier !== 'mega') {
-        await sleep(res.total ? 900 : 350);
-        if (alive && auto > 0) spin();
-      } else stopAuto();
+    if (duel && duelLeft <= 0) { autoCtl.stop(); await finishDuel(); return; }
+    const ratio = res.total / bet;
+    const more = autoCtl.running && autoCtl.next(res.jackpot ? Math.max(ratio, 30) : ratio);
+    if (!duel && res.total > 0 && !feat && !more) showOffer(res.total);
+    if (more) {
+      if (st.chips() < bet) { autoCtl.stop('Auto-Spin angehalten: nicht genug Chips.'); paintAfford(); return; }
+      await sleep(res.total ? 900 : 350);
+      if (alive && autoCtl.running) spin();
     }
   }
 
@@ -788,21 +787,7 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
     if (duel.onDone) await duel.onDone(duelScore);
   }
 
-  function stopAuto() {
-    auto = 0;
-    autoBtn.textContent = 'AUTO ×10';
-    autoBtn.setAttribute('aria-pressed', 'false');
-  }
-
   spinBtn.addEventListener('click', () => spin());
-  autoBtn.addEventListener('click', () => {
-    sfx.click();
-    if (auto > 0) { stopAuto(); return; }
-    auto = duel ? duelLeft : 10;
-    autoBtn.textContent = `STOP (${auto})`;
-    autoBtn.setAttribute('aria-pressed', 'true');
-    if (!spinning) spin();
-  });
   const onKey = (e) => {
     if (e.code === 'Space' && !e.target.closest('input, textarea, button, a') && !document.querySelector('.modal-backdrop')) {
       e.preventDefault();
@@ -823,6 +808,8 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
   return {
     unmount: () => {
       alive = false;
+      autoCtl.stop();
+      autoCtl.close();
       clearInterval(cycleTimer);
       document.removeEventListener('keydown', onKey);
       offChips();

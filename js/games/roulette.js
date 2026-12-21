@@ -101,6 +101,7 @@ export function mount(root) {
   let history = [];
   let lastBets = null;
   let chipVal = 100;
+  const MAX = st.maxBet('roulette');
   let spinning = false;
   let alive = true;
   let pending = null;
@@ -126,7 +127,7 @@ export function mount(root) {
   }
 
   const spinBtn = el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: spin }, 'DREHEN');
-  const rack = chipRack(chipVal, (v) => { chipVal = v; });
+  const rack = chipRack(chipVal, (v) => { chipVal = v; }, [10, 50, 100, 500, 1000, 10000, 100000], { max: MAX });
   const hint = el('div');
   const offer = offerSpot('roulette');
   const btns = el('div.btn-row',
@@ -177,6 +178,7 @@ export function mount(root) {
     if (spinning) return;
     clearResult();
     if (totalBet() + chipVal > st.chips()) { sfx.error(); toast('Nicht genug Chips für diesen Jeton.', 'warn'); return; }
+    if (totalBet() + chipVal > MAX) { sfx.error(); toast(`Höchsteinsatz: ${fmt(MAX)} Chips pro Drehung.`, 'warn'); return; }
     bets[key] = (bets[key] || 0) + chipVal;
     history.push([key, chipVal]);
     sfx.chip();
@@ -209,6 +211,7 @@ export function mount(root) {
     if (spinning || !lastBets) return;
     const total = Object.values(lastBets).reduce((a, b) => a + b, 0);
     if (total > st.chips()) { sfx.error(); toast('Dafür reichen deine Chips nicht.', 'warn'); return; }
+    if (total > MAX) { sfx.error(); toast(`Höchsteinsatz: ${fmt(MAX)} Chips pro Drehung.`, 'warn'); return; }
     clearResult();
     bets = { ...lastBets };
     history = Object.entries(bets);
@@ -218,6 +221,7 @@ export function mount(root) {
   function doubleBets() {
     if (spinning || !totalBet()) return;
     if (totalBet() * 2 > st.chips()) { sfx.error(); toast('Dafür reichen deine Chips nicht.', 'warn'); return; }
+    if (totalBet() * 2 > MAX) { sfx.error(); toast(`Höchsteinsatz: ${fmt(MAX)} Chips pro Drehung.`, 'warn'); return; }
     for (const k of Object.keys(bets)) { history.push([k, bets[k]]); bets[k] *= 2; }
     sfx.chips();
     paintBets();

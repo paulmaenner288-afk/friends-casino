@@ -16,6 +16,14 @@ export function mount(root) {
     const rounds = st.totalRounds();
     const big = s.biggest.amount ? `${fmt(s.biggest.amount)}${s.biggest.game ? ` (${st.GAMES[s.biggest.game].name})` : ''}` : '–';
     const maxRounds = Math.max(1, ...Object.values(s.rounds));
+    const catRows = Object.entries(st.CATEGORIES).map(([ck, c]) => [c, Object.entries(st.GAMES).filter(([, g]) => g.cat === ck).reduce((t, [k]) => t + (s.rounds[k] || 0), 0)]);
+    const maxCat = Math.max(1, ...catRows.map(([, n]) => n));
+    const gameRows = Object.entries(st.GAMES).sort(([a], [b]) => (s.rounds[b] || 0) - (s.rounds[a] || 0));
+    const played = gameRows.filter(([k]) => (s.rounds[k] || 0) > 0).length;
+    const bar = (label, n, max) => el('div.bar',
+      el('span.bar__label', label),
+      el('span.bar__track', el('i', { style: { width: `${(n / max) * 100}%` } })),
+      el('span.bar__value', fmt(n)));
     const since = new Date(S.created).toLocaleDateString('de-DE', { day: 'numeric', month: 'long', year: 'numeric' });
 
     const card = (icon, label, value, cls = '') => el(`div.stat${cls ? '.' + cls : ''}`, el('span.stat__icon', icon), el('span.stat__label', label), el('b.stat__value', value));
@@ -42,11 +50,11 @@ export function mount(root) {
         card('🎰', 'Jackpots', fmt(s.c.jackpots))),
 
       el('section.panel',
-        el('div.panel__head', el('h2', 'Runden pro Spiel')),
-        el('div.bars', Object.entries(st.GAMES).map(([k, g]) => el('div.bar',
-          el('span.bar__label', `${g.icon} ${g.name}`),
-          el('span.bar__track', el('i', { style: { width: `${(s.rounds[k] / maxRounds) * 100}%` } })),
-          el('span.bar__value', fmt(s.rounds[k])))))),
+        el('div.panel__head', el('h2', 'Runden pro Kategorie'), el('span.link', `${played} von ${Object.keys(st.GAMES).length} Spielen ausprobiert`)),
+        el('div.bars', catRows.map(([c, n]) => bar(`${c.icon} ${c.name}`, n, maxCat))),
+        el('details.profile-games',
+          el('summary', 'Runden pro Spiel'),
+          el('div.bars', gameRows.map(([k, g]) => bar(`${g.icon} ${g.name}`, s.rounds[k] || 0, maxRounds))))),
 
       el('section.panel',
         el('div.panel__head', el('h2', `🎖️ Abzeichen`), el('span.link', `${Object.keys(S.ach).length}/${ACHIEVEMENTS.length}`)),

@@ -1,8 +1,9 @@
 // Wiederverwendbare Bausteine: Dialoge, Jetons, Einsatz-Auswahl.
 
-import { el, fmt, fmtShort } from './util.js';
+import { el, fmt } from './util.js';
 import { sfx } from './audio.js';
 import { CHIP_SVG } from './symbols.js';
+import * as st from './state.js';
 
 export const CHIP_VALUES = [10, 50, 100, 500, 1000];
 
@@ -59,46 +60,147 @@ export function confirmDialog(text, { ok = 'Ja', cancel = 'Abbrechen', title = '
   });
 }
 
-/** Ein Jeton mit Wert (Farbe nach Wert). */
-export function chipToken(value, { small = false, tag = 'span' } = {}) {
-  const denom = value >= 1000 ? 1000 : value >= 500 ? 500 : value >= 100 ? 100 : value >= 50 ? 50 : 10;
-  return el(`${tag}.token.token--${denom}${small ? '.token--small' : ''}`, el('span.token__val', value >= 1000 ? fmtShort(value).replace(' Tsd.', 'K') : fmt(value)));
+/** Kurzform für Jetons: 2.500 → „2,5K“, 1.000.000 → „1M“. */
+export function fmtChip(v) {
+  const f = (x) => String(Math.round(x * 10) / 10).replace('.', ',');
+  if (v >= 1e6) return `${f(v / 1e6)}M`;
+  if (v >= 1e3) return `${f(v / 1e3)}K`;
+  return fmt(v);
 }
 
-/** Leiste mit Jetons zum Auswählen. */
-export function chipRack(current, onPick, values = CHIP_VALUES) {
+const DENOMS = [1e6, 1e5, 1e4, 1000, 500, 100, 50, 10];
+
+/** Ein Jeton mit Wert (Farbe nach Wert). */
+export function chipToken(value, { small = false, tag = 'span' } = {}) {
+  const denom = DENOMS.find((d) => value >= d) || 10;
+  return el(`${tag}.token.token--${denom}${small ? '.token--small' : ''}`, el('span.token__val', value >= 1000 ? fmtChip(value) : fmt(value)));
+}
+
+/** „50k“, „1,5 Mio“, „2.500“ → Zahl (oder NaN). */
+export function parseAmount(text) {
+  let t = String(text || '').trim().toLowerCase().replace(/\s+/g, '');
+  let mult = 1;
+  const m = /(k|tsd\.?|m|mio\.?)$/.exec(t);
+  if (m) { mult = m[1].startsWith('k') || m[1].startsWith('t') ? 1e3 : 1e6; t = t.slice(0, -m[1].length); }
+  if (mult > 1) t = t.replace(',', '.');
+  else t = t.replace(/[.,]/g, '');
+  if (!/^\d+(\.\d+)?$/.test(t)) return NaN;
+  return Math.floor(Number(t) * mult);
+}
+
+/**
+ * Eigenen Betrag eingeben. max = Tischlimit; mehr als das eigene Guthaben geht nie.
+ * → Promise mit dem Betrag oder null (abgebrochen).
+ */
+export function askAmount({ title = 'Eigener Einsatz', value = 0, max = 1e6, min = 1, wallet = true } = {}) {
+  return new Promise((resolve) => {
+    const cap = () => Math.max(0, Math.floor(wallet ? Math.min(max, st.chips()) : max));
+    let result = null;
+    const input = el('input.input.amount-input', {
+      type: 'text', inputmode: 'numeric', autocomplete: 'off', enterkeyhint: 'done', value: value ? fmt(value) : '',
+      'aria-label': 'Betrag', placeholder: 'z. B. 2.500 oder 50k',
+    });
+    const err = el('p.form-error', { role: 'alert' });
+    const quick = el('div.amount-quick', [
+      ['½', () => Math.floor((parseAmount(input.value) || value || 0) / 2)],
+      ['×2', () => (parseAmount(input.value) || value || 0) * 2],
+      ['Max', () => cap()],
+    ].map(([label, f]) => el('button.chip-btn', { type: 'button', onclick: () => { input.value = fmt(Math.max(min, Math.min(cap(), f()))); sfx.click(); input.focus(); } }, label)));
+    const check = () => {
+      const v = parseAmount(input.value);
+      if (!(v >= min)) { err.textContent = `Bitte eine Zahl ab ${fmt(min)} eingeben.`; return null; }
+      if (v > max) { err.textContent = `Höchstens ${fmt(max)} Chips an diesem Tisch.`; return null; }
+      if (wallet && v > st.chips()) { err.textContent = `So viele Chips hast du nicht (${fmt(st.chips())}).`; return null; }
+      return v;
+    };
+    const dlg = modal({
+      title,
+      cls: 'modal--std.modal--amount',
+      body: el('form.amount-form', { onsubmit: (e) => { e.preventDefault(); const v = check(); if (v != null) { result = v; dlg.close(); } } },
+        input, quick,
+        el('p.muted.amount-hint', `Höchstens ${fmt(max)} Chips${wallet ? ` · dein Guthaben: ${fmt(st.chips())}` : ''}`),
+        err),
+      actions: [
+        { label: 'Abbrechen' },
+        { label: 'Übernehmen', cls: 'btn--gold', keep: true, onClick: (close) => { const v = check(); if (v != null) { result = v; close(); } else sfx.error(); } },
+      ],
+      onClose: () => resolve(result),
+    });
+    setTimeout(() => { input.focus(); input.select(); }, 60);
+  });
+}
+
+/** Leiste mit Jetons zum Auswählen. opts.max: eigener Jeton-Wert bis zu diesem Limit. */
+export function chipRack(current, onPick, values = CHIP_VALUES, opts = {}) {
   const wrap = el('div.chip-rack', { role: 'radiogroup', 'aria-label': 'Jeton-Wert' });
+  let custom = values.includes(current) ? 0 : current;
   const render = (v) => {
-    wrap.replaceChildren(...values.map((val) => {
+    if (!values.includes(v)) custom = v;
+    const btns = values.map((val) => {
       const b = el('button.chip-rack__btn', {
         type: 'button', role: 'radio', 'aria-checked': String(val === v), 'aria-label': `${fmt(val)} Chips`,
         onclick: () => { sfx.chip(); render(val); onPick(val); },
       }, chipToken(val));
       if (val === v) b.classList.add('is-active');
       return b;
-    }));
+    });
+    if (opts.max) {
+      const on = !values.includes(v);
+      btns.push(el(`button.chip-rack__btn.chip-rack__custom${on ? '.is-active' : ''}`, {
+        type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': 'Eigenen Jeton-Wert eingeben',
+        onclick: async () => {
+          sfx.click();
+          const n = await askAmount({ title: 'Eigener Jeton', value: custom || v, max: typeof opts.max === 'function' ? opts.max() : opts.max });
+          if (n) { render(n); onPick(n); }
+        },
+      }, custom ? chipToken(custom) : el('span.token.token--custom', el('span.token__val', '✎'))));
+    }
+    wrap.replaceChildren(...btns);
   };
   render(current);
   wrap.set = render;
   return wrap;
 }
 
-/** Auswahl eines festen Einsatzes (Slots, Coin Flip). */
-export function betSelector(values, value, onChange, label = 'Einsatz') {
+/**
+ * Auswahl eines festen Einsatzes (Slots, Coin Flip …).
+ * opts.max: zusätzlicher Knopf „✎“ für einen eigenen Einsatz bis zu diesem Limit (Zahl oder Funktion).
+ */
+export function betSelector(values, value, onChange, label = 'Einsatz', opts = {}) {
   const wrap = el('div.bet-select', { role: 'radiogroup', 'aria-label': label });
   const render = (v) => {
-    wrap.replaceChildren(...values.map((val) => {
+    const btns = values.map((val) => {
       const b = el('button.bet-select__btn', {
         type: 'button', role: 'radio', 'aria-checked': String(val === v),
         onclick: () => { sfx.chip(); render(val); onChange(val); },
       }, fmt(val));
       if (val === v) b.classList.add('is-active');
       return b;
-    }));
+    });
+    if (opts.max) {
+      const on = !values.includes(v);
+      btns.push(el(`button.bet-select__btn.bet-select__custom${on ? '.is-active' : ''}`, {
+        type: 'button', role: 'radio', 'aria-checked': String(on), 'aria-label': on ? `Eigener Einsatz ${fmt(v)} – ändern` : 'Eigenen Einsatz eingeben',
+        onclick: async () => {
+          sfx.click();
+          const n = await askAmount({ title: `Eigener ${label}`, value: v, max: typeof opts.max === 'function' ? opts.max() : opts.max });
+          if (n) { render(n); onChange(n); }
+        },
+      }, on ? `✎ ${fmtChip(v)}` : '✎'));
+    }
+    wrap.replaceChildren(...btns);
   };
   render(value);
   wrap.set = render;
   return wrap;
+}
+
+/** Gespeicherten Einsatz lesen: feste Stufe oder eigener Betrag bis max. */
+export function savedBet(key, values, fallback, max) {
+  const v = Math.floor(Number(localStorage.getItem(key)));
+  if (values.includes(v)) return v;
+  if (max && v >= 1 && v <= max) return v;
+  return fallback;
 }
 
 export const chipIcon = (cls = '') => el(`span.chip-ico${cls ? '.' + cls : ''}`, { html: CHIP_SVG });

@@ -11,21 +11,63 @@ export const RESCUE_CHIPS = 1000;
 export const RESCUE_EVERY = 60 * 60 * 1000;
 export const BROKE_BELOW = 100;
 
+/** Alle Spiele. cat: Lobby-Kategorie, max: höchster Einsatz pro Runde bzw. Feld. */
 export const GAMES = {
-  slots: { name: 'Slots', icon: '🎰', path: 'slots' },
-  blackjack: { name: 'Blackjack', icon: '🃏', path: 'blackjack' },
-  poker: { name: 'Poker', icon: '♠️', path: 'poker' },
-  roulette: { name: 'Roulette', icon: '🎡', path: 'roulette' },
-  scratch: { name: 'Rubbellos', icon: '🎟️', path: 'rubbellos' },
-  coinflip: { name: 'Coin Flip', icon: '🪙', path: 'coinflip' },
+  slots: { name: 'Slots', icon: '🎰', path: 'slots', cat: 'slots', max: 100000 },
+  blackjack: { name: 'Blackjack', icon: '🃏', path: 'blackjack', cat: 'cards', max: 1000000 },
+  poker: { name: 'Poker', icon: '♠️', path: 'poker', cat: 'cards' },
+  roulette: { name: 'Roulette', icon: '🎡', path: 'roulette', cat: 'table', max: 1000000 },
+  scratch: { name: 'Rubbellos', icon: '🎟️', path: 'rubbellos', cat: 'lottery' },
+  coinflip: { name: 'Coin Flip', icon: '🪙', path: 'coinflip', cat: 'quick', max: 1000000 },
+  baccarat: { name: 'Baccarat', icon: '🎴', path: 'baccarat', cat: 'cards', max: 1000000 },
+  videopoker: { name: 'Video-Poker', icon: '📺', path: 'videopoker', cat: 'cards', max: 100000 },
+  threecard: { name: 'Three Card Poker', icon: '🂠', path: 'threecard', cat: 'cards', max: 1000000 },
+  caribbean: { name: 'Caribbean Stud', icon: '🏝️', path: 'caribbean', cat: 'cards', max: 1000000 },
+  letitride: { name: 'Let It Ride', icon: '🎢', path: 'letitride', cat: 'cards', max: 300000 },
+  paigow: { name: 'Pai Gow Poker', icon: '🀄', path: 'paigow', cat: 'cards', max: 1000000 },
+  hilo: { name: 'Hi-Lo', icon: '↕️', path: 'hilo', cat: 'cards', max: 1000000 },
+  war: { name: 'Casino War', icon: '⚔️', path: 'casinowar', cat: 'cards', max: 1000000 },
+  dragontiger: { name: 'Dragon Tiger', icon: '🐉', path: 'dragontiger', cat: 'cards', max: 1000000 },
+  reddog: { name: 'Red Dog', icon: '🐕', path: 'reddog', cat: 'cards', max: 1000000 },
+  andarbahar: { name: 'Andar Bahar', icon: '🪷', path: 'andarbahar', cat: 'cards', max: 1000000 },
+  craps: { name: 'Craps', icon: '🎲', path: 'craps', cat: 'table', max: 1000000 },
+  sicbo: { name: 'Sic Bo', icon: '🀫', path: 'sicbo', cat: 'table', max: 1000000 },
+  chuckaluck: { name: 'Chuck-a-Luck', icon: '🎪', path: 'chuckaluck', cat: 'table', max: 1000000 },
+  wheel: { name: 'Glücksrad', icon: '🎯', path: 'gluecksrad', cat: 'table', max: 1000000 },
+  dice: { name: 'Dice', icon: '🎲', path: 'dice', cat: 'quick', max: 1000000 },
+  limbo: { name: 'Limbo', icon: '🚀', path: 'limbo', cat: 'quick', max: 1000000 },
+  crash: { name: 'Crash', icon: '📈', path: 'crash', cat: 'quick', max: 1000000 },
+  mines: { name: 'Mines', icon: '💣', path: 'mines', cat: 'quick', max: 1000000 },
+  tower: { name: 'Tower', icon: '🗼', path: 'tower', cat: 'quick', max: 1000000 },
+  chicken: { name: 'Hühnerstraße', icon: '🐔', path: 'huehnerstrasse', cat: 'quick', max: 1000000 },
+  plinko: { name: 'Plinko', icon: '🔻', path: 'plinko', cat: 'quick', max: 100000 },
+  horses: { name: 'Pferderennen', icon: '🏇', path: 'pferderennen', cat: 'quick', max: 1000000 },
+  pusher: { name: 'Münzschieber', icon: '🪙', path: 'muenzschieber', cat: 'quick', max: 100000 },
+  keno: { name: 'Keno', icon: '🔢', path: 'keno', cat: 'lottery', max: 100000 },
+  lotto: { name: 'Lotto 6 aus 49', icon: '🎱', path: 'lotto', cat: 'lottery', max: 10000 },
+  bingo: { name: 'Bingo', icon: '🅱️', path: 'bingo', cat: 'lottery', max: 100000 },
 };
+
+export const CATEGORIES = {
+  slots: { name: 'Slots', icon: '🎰' },
+  cards: { name: 'Karten', icon: '🃏' },
+  table: { name: 'Tisch', icon: '🎲' },
+  quick: { name: 'Schnelle Spiele', icon: '⚡' },
+  lottery: { name: 'Lotterie', icon: '🎱' },
+};
+
+export const maxBet = (game) => (GAMES[game] && GAMES[game].max) || 1000000;
 
 export const COLORS = ['#ff2bd6', '#ffd23f', '#2de2e6', '#39ff88', '#ff7a18', '#b46bff', '#ff3864', '#00b3ff'];
 
 const COUNTERS = ['blackjacks', 'jackpots', 'bigWins', 'megaWins', 'splitBoth', 'doubleWins', 'pokerPots', 'allinWins',
   'foldWins', 'monster', 'straightUp', 'scratchTop', 'flipStreak', 'flipBest', 'rescues', 'highBets',
   'freeSpins', 'fsUpgrades', 'fsBest', 'gambles', 'gambleWins', 'ladderTop', 'cardStreak', 'cardBest',
-  'duelsPlayed', 'duelsWon', 'duelsLost'];
+  'duelsPlayed', 'duelsWon', 'duelsLost',
+  'bacNatural', 'crapsPoint', 'sicboTriple', 'kenoBig', 'plinkoEdge', 'crashHigh', 'minesDeep', 'hiloBest',
+  'diceLong', 'limboHigh', 'vpQuads', 'vpRoyal', 'wheelTop', 'warWins', 'dtTie', 'rdTrips', 'tcpStraight',
+  'towerTop', 'horseLong', 'lottoFour', 'bingoTriple', 'csFlush', 'pgWins', 'lirFull', 'abFirst',
+  'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables'];
 
 export const ID_RE = /^[a-z0-9]{8,40}$/;
 const NEWS_MAX = 8;
@@ -67,12 +109,16 @@ export function normalize(raw) {
   s.stats.c = { ...base.c, ...(s.stats.c || {}) };
   s.stats.biggest = { ...base.biggest, ...(s.stats.biggest || {}) };
   s.stats.machines = { ...(s.stats.machines || {}) };
-  s.friends = [...new Set((Array.isArray(s.friends) ? s.friends : []).filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, 60);
+  s.friends = [...new Set((Array.isArray(s.friends) ? s.friends : []).filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, 200);
+  s.friendsSynced = s.friendsSynced === true;
   s.news = Array.isArray(s.news) ? s.news.slice(0, NEWS_MAX) : [];
   s.duelsSeen = Array.isArray(s.duelsSeen) ? s.duelsSeen.slice(-200) : [];
   if (!s.day || typeof s.day.d !== 'string') s.day = { d: localDay(), start: s.chips + s.table };
   if (s.gamble && !(s.gamble.v >= 0)) s.gamble = null;
   if (s.fs && !(s.fs.total > 0)) s.fs = null;
+  if (s.pend && !(s.pend.stake > 0 && typeof s.pend.g === 'string')) s.pend = null;
+  if (s.mp && typeof s.mp.t !== 'string') s.mp = null;
+  if (s.mp) s.mp = { t: s.mp.t, buyIn: Math.floor(s.mp.buyIn || 0), stack: Math.max(0, Math.floor(s.mp.stack || 0)), h: Math.floor(s.mp.h || 0) };
   s.ach ||= {};
   s.dailyCount ||= 0;
   s.lastRescue ||= 0;
@@ -125,7 +171,7 @@ export function setColor(c) { S.color = c; save(); emit('name', S.name); }
 export const chips = () => (S ? S.chips : 0);
 /** Für die Anzeige: Gewinne, deren Animation noch läuft, zählen erst danach hoch. */
 export const shownChips = () => Math.max(0, chips() - held);
-export const total = () => (S ? S.chips + S.table + (S.gamble ? S.gamble.v : 0) : 0);
+export const total = () => (S ? S.chips + S.table + (S.gamble ? S.gamble.v : 0) + (S.mp ? S.mp.stack : 0) : 0);
 
 /** Tagesbilanz: Stand zu Beginn des Tages merken. */
 function ensureDay() {
@@ -338,6 +384,50 @@ export function endGamble() {
   return g;
 }
 
+// ---------------------------------------------------------------- Offene Runden
+
+/**
+ * Laufende Runde merken (Einsatz ist schon abgebucht). fb = Auszahlung, falls die Runde
+ * jetzt abbricht (Seite verlassen, Neuladen). null = keine offene Runde.
+ */
+export function setPend(p) {
+  S.pend = p ? { g: p.g, stake: Math.floor(p.stake), fb: Math.max(0, Math.floor(p.fb || 0)), x: p.x || null } : null;
+  save();
+}
+export const pend = () => (S && S.pend) || null;
+
+/** Offene Runde nach dem Neuladen abrechnen. → Betrag oder null */
+export function settlePend() {
+  const p = pend();
+  if (!p) return null;
+  S.pend = null;
+  if (p.fb > 0) give(p.fb);
+  else save();
+  round(p.g, p.stake, p.fb, p.x || {});
+  return p;
+}
+
+// ---------------------------------------------------------------- Poker gegen Freunde
+
+/**
+ * Sitzplatz an einem Freundes-Tisch merken: { t: Tisch-Id, buyIn, stack, h }.
+ * stack = zuletzt gesehener Stack (zählt für die Rangliste mit), h = zuletzt verbuchte Hand.
+ */
+export function setMp(mp) {
+  S.mp = mp ? { t: mp.t, buyIn: Math.floor(mp.buyIn || 0), stack: Math.max(0, Math.floor(mp.stack || 0)), h: Math.floor(mp.h || 0) } : null;
+  bumpPeak();
+  save();
+  emit('chips', shownChips());
+}
+/** Stack am Freundes-Tisch aktualisieren (nur speichern, wenn er sich geändert hat). */
+export function setMpStack(n) {
+  if (!S.mp || S.mp.stack === n) return;
+  S.mp.stack = Math.max(0, Math.floor(n));
+  bumpPeak();
+  save();
+}
+export const mp = () => (S && S.mp) || null;
+
 // ---------------------------------------------------------------- Freunde
 
 export const friends = () => (S ? S.friends : []);
@@ -353,6 +443,22 @@ export function removeFriend(id) {
   S.friends = S.friends.filter((x) => x !== id);
   save();
   emit('friends', S.friends);
+}
+/** Freundesliste vom Server übernehmen (dort liegen die Freundschaften seit v1.4). */
+export function setFriends(ids) {
+  const list = [...new Set(ids.filter((x) => typeof x === 'string' && ID_RE.test(x) && x !== S.id))].slice(0, 200);
+  const same = list.length === S.friends.length && list.every((x) => S.friends.includes(x));
+  if (same) return;
+  S.friends = list;
+  save();
+  emit('friends', S.friends);
+  emit('stats', S);
+}
+/** Alte, nur lokal gespeicherte Freunde schon an den Server übergeben? */
+export const friendsSynced = () => !!(S && S.friendsSynced);
+export function markFriendsSynced() {
+  S.friendsSynced = true;
+  save();
 }
 
 /** Abgeschlossenes Duell einmalig in der Statistik verbuchen. result: 'won' | 'lost' | 'draw' */

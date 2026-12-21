@@ -8,6 +8,8 @@ import * as rl from '../js/games/roulette-logic.js';
 import * as sc from '../js/games/scratch-logic.js';
 import * as gm from '../js/games/gamble-logic.js';
 import { randInt } from '../js/rng.js';
+import { gameTests } from './games.js';
+import { mpTests } from './mp.js';
 
 export function runTests(report) {
   let pass = 0;
@@ -301,6 +303,9 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
     if (tk.prize ? triples.length !== 1 || triples[0] !== tk.prize.sym : triples.length !== 0) clean = false;
   }
   t('Rubbellos: Feld zeigt genau den gezogenen Gewinn', clean);
+
+  gameTests(t, C);
+  mpTests(t);
 
   return { pass, fail };
 }

@@ -9,6 +9,7 @@ import { gameHeader, chipIcon, chipToken, modal } from '../ui.js';
 import { toast, confetti, floatText, bigWin } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { PokerGame, BOT_NAMES, makeStyle, botDecide, evaluate, describeHole, equity, STREET_NAMES } from './poker-logic.js';
+import { friendsSection } from './mp-poker.js';
 
 const TABLES = [
   { id: 'rookie', name: 'Anfänger-Tisch', sb: 10, bb: 20, icon: '🍀' },
@@ -33,7 +34,7 @@ export function mount(root) {
   let nextTimer = null;
   const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify({ opponents, table: tableIdx, fast }));
 
-  root.append(gameHeader('Poker', 'Texas Hold’em · No-Limit · gegen Computer-Gegner'));
+  root.append(gameHeader('Poker', 'Texas Hold’em · No-Limit · gegen Computer oder Freunde'));
   const stage = el('div.poker-stage');
   root.append(stage);
 
@@ -45,6 +46,7 @@ export function mount(root) {
       type: 'button', 'aria-pressed': String(n === opponents),
       onclick: () => { opponents = n; savePrefs(); sfx.click(); showLobby(); },
     }, String(n))));
+    root.classList.remove('view--fit');
     stage.replaceChildren(el('div.poker-lobby',
       el('h2.section-title', 'Wähle deinen Tisch'),
       el('div.table-cards', TABLES.map((t, i) => {
@@ -62,7 +64,8 @@ export function mount(root) {
       el('div.field.field--row', el('span', 'Computer-Gegner'), oppSel),
       el('button.btn.btn--gold.btn--xl', { type: 'button', onclick: sitDown, disabled: wallet < TABLES[tableIdx].bb * MIN_BB }, 'Platz nehmen'),
       wallet < TABLES[0].bb * MIN_BB ? brokeHint() : null,
-      el('p.muted', 'Dein Buy-in wird vom Konto abgebucht und beim Aufstehen wieder gutgeschrieben. Freie Plätze füllen Computer-Gegner mit eigenem Spielstil.')));
+      el('p.muted', 'Dein Buy-in wird vom Konto abgebucht und beim Aufstehen wieder gutgeschrieben. Freie Plätze füllen Computer-Gegner mit eigenem Spielstil.')),
+      friendsSection());
   }
 
   function newBot(stackBB) {
@@ -112,18 +115,23 @@ export function mount(root) {
     banner = el('div.table-banner.table-banner--poker', { 'aria-live': 'polite' });
     felt = el('div.felt.felt--poker',
       el('div.felt__rim'),
-      el('div.poker-center', streetEl, boardEl, potEl, el('div.blinds', `Blinds ${fmt(T.sb)}/${fmt(T.bb)}`)),
+      el('div.poker-center', streetEl, boardEl, potEl, el('div.blinds', `${T.name} · Blinds ${fmt(T.sb)}/${fmt(T.bb)}`)),
       ...seatEls,
       banner);
     strengthEl = el('div.hand-strength', { 'aria-live': 'polite' });
     controls = el('div.poker-controls');
     logEl = el('ol.poker-log');
-    const fastBtn = el('button.btn.btn--ghost.btn--sm', { type: 'button', 'aria-pressed': String(fast), onclick: (e) => { fast = !fast; savePrefs(); e.currentTarget.setAttribute('aria-pressed', String(fast)); e.currentTarget.textContent = fast ? '⏩ Schnell: an' : '⏩ Schnell: aus'; } }, fast ? '⏩ Schnell: an' : '⏩ Schnell: aus');
-    bottomBar = el('div.poker-bar',
-      el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: leaveTable }, '🚪 Aufstehen'),
-      fastBtn,
-      el('span.muted', T.name));
-    stage.replaceChildren(felt, strengthEl, controls, bottomBar, el('details.poker-log-wrap', { open: innerWidth > 900 }, el('summary', '📜 Spielverlauf'), logEl),
+    const fastLbl = el('span.lbl', fast ? ' Schnell: an' : ' Schnell: aus');
+    const fastBtn = el('button.btn.btn--ghost.btn--sm', { type: 'button', 'aria-pressed': String(fast), 'aria-label': 'Schnelles Spiel', onclick: (e) => { fast = !fast; savePrefs(); e.currentTarget.setAttribute('aria-pressed', String(fast)); fastLbl.textContent = fast ? ' Schnell: an' : ' Schnell: aus'; } }, '⏩', fastLbl);
+    bottomBar = el('div.poker-info',
+      el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: leaveTable, 'aria-label': 'Aufstehen' }, '🚪', el('span.lbl', ' Aufstehen')),
+      strengthEl,
+      fastBtn);
+    // Tisch und Aktionsleiste (mit Raise-Regler) passen zusammen in die Bildschirmhöhe.
+    root.classList.add('view--fit');
+    stage.replaceChildren(
+      el('div.gx.gx--poker', el('div.poker-fit', felt), bottomBar, el('div.gx__bar.poker-actionbar', controls)),
+      el('details.poker-log-wrap', { open: false }, el('summary', '📜 Spielverlauf'), logEl),
       el('details.paytable', el('summary', '📋 Handränge'), el('ol.rules-list.hand-ranks',
         ['Royal Flush – A K D B 10 einer Farbe', 'Straight Flush – fünf in Folge, eine Farbe', 'Vierling – vier gleiche', 'Full House – Drilling + Paar', 'Flush – fünf einer Farbe', 'Straße – fünf in Folge', 'Drilling – drei gleiche', 'Zwei Paare', 'Ein Paar', 'Höchste Karte'].map((t) => el('li', t)))));
   }

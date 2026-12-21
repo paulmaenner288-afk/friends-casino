@@ -17,16 +17,50 @@ import * as rules from './views/rules.js';
 import * as slots from './games/slots.js';
 import * as blackjack from './games/blackjack.js';
 import * as poker from './games/poker.js';
+import * as mpPoker from './games/mp-poker.js';
 import * as roulette from './games/roulette.js';
 import * as scratch from './games/scratch.js';
 import * as coinflip from './games/coinflip.js';
+import * as baccarat from './games/baccarat.js';
+import * as videopoker from './games/videopoker.js';
+import * as threecard from './games/threecard.js';
+import * as caribbean from './games/caribbean.js';
+import * as letitride from './games/letitride.js';
+import * as paigow from './games/paigow.js';
+import * as hilo from './games/hilo.js';
+import * as casinowar from './games/casinowar.js';
+import * as dragontiger from './games/dragontiger.js';
+import * as reddog from './games/reddog.js';
+import * as andarbahar from './games/andarbahar.js';
+import * as craps from './games/craps.js';
+import * as sicbo from './games/sicbo.js';
+import * as chuckaluck from './games/chuckaluck.js';
+import * as wheel from './games/wheel.js';
+import * as dice from './games/dice.js';
+import * as limbo from './games/limbo.js';
+import * as crash from './games/crash.js';
+import * as mines from './games/mines.js';
+import * as tower from './games/tower.js';
+import * as chicken from './games/chicken.js';
+import * as plinko from './games/plinko.js';
+import * as horses from './games/horses.js';
+import * as pusher from './games/pusher.js';
+import * as keno from './games/keno.js';
+import * as lotto from './games/lotto.js';
+import * as bingo from './games/bingo.js';
 import * as friends from './views/friends.js';
 import * as admin from './views/admin.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
-  freunde: friends, duell: { mount: friends.mountDuel }, admin,
+  freunde: friends, duell: { mount: friends.mountDuel }, admin, pokertisch: mpPoker,
 };
+// Neue Spiele: Pfad laut st.GAMES
+Object.assign(ROUTES, {
+  baccarat, videopoker, threecard, caribbean, letitride, paigow, hilo, casinowar, dragontiger, reddog, andarbahar,
+  craps, sicbo, chuckaluck, gluecksrad: wheel, dice, limbo, crash, mines, tower, huehnerstrasse: chicken, plinko,
+  pferderennen: horses, muenzschieber: pusher, keno, lotto, bingo,
+});
 
 let current = null; // { unmount, guard }
 let currentPath = null;
@@ -50,8 +84,8 @@ async function route() {
     // Freundes-Link: merken, notfalls erst anmelden, dann eintragen.
     friends.rememberInvite(rest[0] || '');
     if (!st.registered()) { onboarding(); return; }
-    friends.applyInvite();
     location.replace('#/freunde');
+    friends.applyInvite();
     return;
   }
   if (!st.registered()) {
@@ -271,6 +305,13 @@ function start() {
     returnPokerStack();
     blackjack.resumePending();
     settlePendingGamble();
+    // Freundes-Poker: schon aufgestanden (z. B. auf einem anderen Gerät)? Dann gutschreiben.
+    setTimeout(() => mpPoker.resolveMp(), 1500);
+    // Abgebrochene Runde der neuen Spiele (Seite neu geladen): Ersatz-Auszahlung gutschreiben.
+    const p = st.settlePend();
+    if (p) toast(`${st.GAMES[p.g] ? st.GAMES[p.g].name : 'Spiel'}: Deine offene Runde wurde abgerechnet${p.fb ? ` – ${fmt(p.fb)} Chips` : ''}.`, 'info', 4500);
+    const cr = location.hash.startsWith('#/craps') ? 0 : craps.resolvePending();
+    if (cr) toast(`Craps: Deine liegenden Wetten wurden ausgewürfelt – ${fmt(cr)} Chips.`, 'info', 4500);
     // Offene Freispiele: am eigenen Automaten weiterspielen, sonst automatisch fertig spielen.
     const f = st.feature();
     if (f && !location.hash.startsWith(`#/slots/${f.machine}`)) slots.resolvePendingFeature();

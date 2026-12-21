@@ -1,0 +1,32 @@
+// Kurzinfos aller Spiele: Zeile für die Lobby-Kachel und Quote + Kurzregel für die Regeln-Seite.
+// Die Quoten sind exakt berechnet; tests/games.js rechnet jede einzelne nach.
+
+export const INFO = {
+  baccarat: { tag: 'Spieler, Bank oder Unentschieden', rtp: 'Bank 98,9 % · Spieler 98,8 %', rule: 'Punto Banco mit 8 Decks und festen Zieh-Regeln. Spieler 1:1, Bank 0,95:1, Unentschieden 8:1 (85,6 %), Paare 11:1 (89,6 %).' },
+  videopoker: { tag: 'Jacks or Better · einmal tauschen', rtp: '99,5 % (beste Spielweise)', rule: '9/6 Jacks or Better mit frischem 52er-Deck. Ab Bubenpaar gewinnst du, Royal Flush zahlt 800×. Der Tipp-Knopf schlägt eine gute Haltung vor.' },
+  threecard: { tag: 'Drei Karten gegen den Dealer', rtp: 'Ante 96,6 % · Pair Plus 97,7 %', rule: 'Dealer qualifiziert sich ab Dame hoch. Ante-Bonus für Straße, Drilling und Straight Flush. Pair Plus zahlt unabhängig vom Dealer bis 40:1.' },
+  caribbean: { tag: 'Fünf Karten · Royal Flush 100:1', rtp: '94,8 % (beste Spielweise)', rule: 'Mitgehen kostet die doppelte Ante. Dealer qualifiziert sich ab Ass-König; sonst zahlt nur die Ante 1:1. Die Wette zahlt nach Hand bis 100:1.' },
+  letitride: { tag: 'Drei Einsätze – lass sie laufen', rtp: '96,5 % (beste Spielweise)', rule: 'Drei gleiche Einsätze, zwei davon kannst du zurücknehmen. Ab Paar Zehnen zahlt jeder verbliebene Einsatz – bis 1.000:1 für den Royal Flush.' },
+  paigow: { tag: 'Sieben Karten · zwei Hände · Joker', rtp: '≈ 97,5 % (Hausweg)', rule: '5er- und 2er-Hand gegen die Bank, die 5er muss höher sein. Beide gewinnen: 0,95:1. Eine gewinnt: Einsatz zurück. Gleichstand geht an die Bank.' },
+  hilo: { tag: 'Höher oder tiefer – Kette bauen', rtp: '99 %', rule: 'Jeder richtige Tipp multipliziert den Gewinn mit 99 % ÷ Chance. Gleiche Karte zählt als Treffer für beide Richtungen. Jederzeit auszahlen.' },
+  war: { tag: 'Höhere Karte gewinnt', rtp: '97,7 % (immer in den Krieg)', rule: '6 Decks. Höhere Karte 1:1. Bei Gleichstand: aufgeben (halber Einsatz zurück) oder Krieg mit doppeltem Einsatz. Tie-Wette 10:1 (81,4 %).' },
+  dragontiger: { tag: 'Eine Karte pro Seite – fertig', rtp: '96,3 % · Tie 89,6 %', rule: '8 Decks. Drache oder Tiger zahlt 1:1, bei Gleichstand kommt der halbe Einsatz zurück. Unentschieden zahlt 11:1.' },
+  reddog: { tag: 'Dazwischen oder nicht?', rtp: '96,8 % (beste Spielweise)', rule: 'Fällt die dritte Karte zwischen die beiden ersten, zahlt die Lücke 5:1 bis 1:1. Bei Paar: Drilling zahlt 11:1. Verdoppeln lohnt ab Lücke 7.' },
+  andarbahar: { tag: 'Joker-Karte – links oder rechts?', rtp: 'Andar 97,9 % · Bahar 97,0 %', rule: 'Karten fallen abwechselnd auf Andar und Bahar, bis eine den Joker-Rang trifft. Andar zahlt 0,9:1, Bahar 1:1.' },
+  craps: { tag: 'Pass Line, Field & Odds', rtp: 'Pass 98,6 % · Don’t 98,6 % · Odds 100 %', rule: 'Come-Out 7/11 gewinnt, 2/3/12 verliert, sonst wird der Point gesetzt. Odds zahlen fair, Field 97,2 %. Ein laufender Point bleibt gespeichert.' },
+  sicbo: { tag: 'Drei Würfel · Klein, Groß, Summen', rtp: 'Klein/Groß 97,2 % · andere 81–92 %', rule: 'Klein, Groß, Gerade, Ungerade 1:1 (verlieren bei Drilling). Summen bis 60:1, Paschs 10:1, bestimmter Drilling 180:1.' },
+  chuckaluck: { tag: 'Drei Würfel im Käfig', rtp: '95,4 % · Drilling 86,1 %', rule: 'Setz auf eine Zahl: einmal gewürfelt 1:1, zweimal 2:1, dreimal 10:1. „Jeder Drilling“ zahlt 30:1.' },
+  wheel: { tag: '50 Felder · bis ×48', rtp: '96 % auf jedes Feld', rule: 'Setz auf ×2, ×4, ×8, ×16, ×24 oder ×48. Die Zahl sagt, wie viel sie zahlt – die Anzahl der Felder passt genau dazu.' },
+  dice: { tag: 'Chance frei wählbar', rtp: '99 %', rule: 'Zahl von 0,00 bis 99,99. Unter oder über deiner Grenze – Faktor = 99 % ÷ Chance.' },
+  limbo: { tag: 'Ziel setzen und hoffen', rtp: '99 %', rule: 'Ein Multiplikator wird gezogen. Liegt er auf oder über deinem Ziel, gewinnst du dein Ziel × Einsatz. Chance = 99 % ÷ Ziel.' },
+  crash: { tag: 'Rechtzeitig aussteigen', rtp: '97 %', rule: 'Die Kurve steigt, bis sie abstürzt. Steig vorher aus oder setz einen Auto-Ausstieg. 3 % der Runden stürzen sofort bei 1,00× ab.' },
+  mines: { tag: 'Diamanten finden, Bomben meiden', rtp: '97 %', rule: '25 Felder mit 1, 3, 5, 10 oder 24 Bomben. Jeder Diamant erhöht den Faktor; auszahlen jederzeit. Faktor = 97 % ÷ Überlebenschance.' },
+  tower: { tag: 'Stockwerk für Stockwerk', rtp: '97 %', rule: 'Acht Ebenen mit 2 bis 4 Türen, hinter einer oder zwei lauert eine Falle. Jede richtige Tür steigert den Faktor; auszahlen jederzeit.' },
+  chicken: { tag: 'Über die Straße – Spur für Spur', rtp: '97 %', rule: 'Zehn Spuren, jede mit Unfallrisiko 1/10 bis 1/2 (je nach Stufe). Jede geschaffte Spur steigert den Faktor; auszahlen jederzeit.' },
+  plinko: { tag: 'Kugel fallen lassen', rtp: '≈ 99 % (alle Tabellen)', rule: '8, 12 oder 16 Reihen, drei Risikostufen. An jedem Stift geht es 50:50 nach links oder rechts.' },
+  horses: { tag: 'Sieben Pferde · bis ×48', rtp: '96 % auf jedes Pferd', rule: 'Jedes Pferd hat eine feste Siegchance; der Faktor passt genau dazu. Das Rennen zeigt nur das ausgeloste Ergebnis.' },
+  pusher: { tag: 'Münzen schieben bis zur Kante', rtp: '95 %', rule: 'Deine Münze schiebt den Stapel. Je nach Wurf fällt nichts, etwas oder eine Goldmünze bis ×20 über die Kante.' },
+  keno: { tag: '1 bis 10 Zahlen aus 40', rtp: '95,7–96,9 % je nach Tipp-Anzahl', rule: '10 von 40 Zahlen werden gezogen. Die Gewinntabelle hängt davon ab, wie viele Zahlen du tippst und triffst.' },
+  lotto: { tag: '6 aus 49 mit Sofortziehung', rtp: '94,0 %', rule: 'Ab 2 Richtigen gewinnst du, 6 Richtige zahlen 1.000.000×. Gezogen wird sofort, ohne Zusatzzahl.' },
+  bingo: { tag: '75 Kugeln · bis zu 4 Karten', rtp: '96,3 %', rule: '35 von 75 Kugeln werden gezogen. Gewertet werden volle Reihen, Spalten und Diagonalen pro Karte – bis 400× für fünf Linien.' },
+};

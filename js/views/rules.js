@@ -4,8 +4,11 @@ import { el } from '../util.js';
 import { MACHINES, MACHINE_ORDER, triggerChance } from '../games/slots-logic.js';
 import { rtp as scratchRtp } from '../games/scratch-logic.js';
 import { GAMBLE_CAP } from '../games/gamble-logic.js';
+import { INFO } from '../games/catalog.js';
+import { GAMES, CATEGORIES, maxBet } from '../state.js';
 
 export function mount(root) {
+  const fmtN = (n) => n.toLocaleString('de-DE');
   const pct = (x) => `${(x * 100).toFixed(1).replace('.', ',')} %`;
   const slotRows = MACHINE_ORDER.map((id) => {
     const m = MACHINES[id];
@@ -14,10 +17,11 @@ export function mount(root) {
   const rows = [
     ...slotRows,
     ['🃏 Blackjack', '≈ 99,5 % (mit guter Strategie)', '6 Decks, Dealer zieht bis 16 und steht ab 17, Blackjack zahlt 3:2, Double Down auf zwei Karten, Split bis 4 Hände, geteilte Asse bekommen je eine Karte.'],
-    ['♠️ Poker', '100 % (keine Gebühr)', 'Texas Hold’em No-Limit gegen Computer-Gegner. Gewinner nach offiziellen Handrängen, Side-Pots bei All-in, gleiche Hände teilen den Pot.'],
+    ['♠️ Poker', '100 % (keine Gebühr)', 'Texas Hold’em No-Limit gegen Computer-Gegner oder mit 2–6 Freunden. Gewinner nach offiziellen Handrängen, Side-Pots bei All-in, gleiche Hände teilen den Pot. Am Freundes-Tisch mischt und verteilt der Server, jeder sieht nur seine eigenen Karten; Blinds 1/100 des Buy-ins, 30 Sekunden pro Zug (danach automatisch Check oder Fold), Aufstehen zahlt den Stack sofort aus.'],
     ['🎡 Roulette', pct(36 / 37), 'Europäisch mit einer Null. Zahl 35:1, Dutzend/Kolonne 2:1, Rot/Schwarz, Gerade/Ungerade, 1–18/19–36 je 1:1. Bei Null verlieren Außenwetten.'],
     ['🎟️ Rubbellos', pct(scratchRtp()), '3 gleiche Symbole gewinnen. Der Ausgang steht beim Kauf fest, Rubbeln deckt nur auf.'],
     ['🪙 Coin Flip', '100 %', 'Echte 50:50-Chance, Gewinn verdoppelt den Einsatz.'],
+    ...Object.keys(CATEGORIES).flatMap((cat) => Object.entries(GAMES).filter(([k, g]) => g.cat === cat && INFO[k]).map(([k, g]) => [`${g.icon} ${g.name}`, INFO[k].rtp, INFO[k].rule])),
     ['🎲 Risiko', '100 %', `Nach einem Gewinn: Rot/Schwarz (×2, Chance 1/2), richtige Farbe (×4, Chance 1/4) oder Risikoleiter (1 Stufe ×2 mit 1/2, 2 Stufen ×4 mit 1/4). Jede Karte kommt aus einem frisch gemischten 52er-Deck. Höchstens bis zum ${GAMBLE_CAP}-Fachen.`],
   ];
   root.append(
@@ -35,6 +39,14 @@ export function mount(root) {
         el('li', 'Danach dreht das Upgrade-Rad: Bei 3 Scatter zeigen 2 von 8 Feldern 20 Freispiele, bei 4 Scatter 4 von 8, bei 5 Scatter alle.'),
         el('li', 'Jeder Automat hat eine eigene Freispiel-Funktion: wachsender Multiplikator, Spezialsymbol, Kronen-Multiplikatoren oder Münzen.'),
         el('li', 'Verlässt du den Automaten mitten in den Freispielen, werden die restlichen Spins mit denselben Chancen automatisch zu Ende gespielt.'))),
+    el('section.panel',
+      el('h2', 'Einsätze & Auto-Spiel'),
+      el('ul.rules-list',
+        el('li', 'Neben den festen Stufen kannst du über „✎“ jeden eigenen Einsatz eingeben – höchstens so viel, wie du gerade hast.'),
+        el('li', `Höchsteinsatz pro Runde: Slots ${fmtN(maxBet('slots'))}, Blackjack, Roulette, Coin Flip und die meisten Tischspiele ${fmtN(maxBet('roulette'))}, Video-Poker, Plinko, Münzschieber, Keno und Bingo ${fmtN(maxBet('keno'))}, Let It Ride ${fmtN(maxBet('letitride'))} (drei Einsätze), Lotto ${fmtN(maxBet('lotto'))}. Beim Poker bestimmt ihr das Buy-in selbst, Duelle haben feste Einsätze.`),
+        el('li', 'Gewinne werden immer auf ganze Chips abgerundet.'),
+        el('li', 'Auto-Spiel (Slots, Dice, Plinko, Keno und weitere): 10, 25, 50, 100 Runden oder bis Stopp. Es hält bei Freispielen, wenn die Chips nicht mehr reichen, beim Verlassen des Spiels und – wenn du willst – bei einem großen Gewinn an.'),
+        el('li', 'Verlässt du ein Spiel mitten in einer Runde, wird sie fair zu Ende gerechnet: offene Entscheidungen bekommen die vorsichtigste Wahl (z. B. auszahlen statt weiterspielen, passen statt mitgehen).'))),
     el('section.panel',
       el('h2', 'Chips'),
       el('ul.rules-list',
