@@ -7,7 +7,7 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 
 | Spiel | Regeln | Auszahlungsquote |
 |---|---|---|
-| **Slots** (4 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen). 3 Bonus-Symbole = 10 Freispiele, Upgrade-Rad auf 20 | 95,9–96,7 % (exakt berechnet, inkl. Freispiele) |
+| **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln). 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20 | 95,9–96,7 % (exakt berechnet, inkl. Freispiele) |
 | **Blackjack** | 6 Decks, Dealer zieht bis 16 / steht ab 17, Blackjack 3:2, Double, Split bis 4 Hände | ≈ 99,5 % mit guter Strategie |
 | **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner, Side-Pots, Split-Pots | 100 % (keine Gebühr) |
 | **Roulette** | Europäisch (0–36), Zahlen, Rot/Schwarz, Gerade/Ungerade, Dutzende, Kolonnen, Hälften | 97,3 % |

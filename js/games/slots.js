@@ -20,6 +20,9 @@ const symName = (s) => SYMBOL_NAMES[s] || s;
 const inlineSym = (s) => el('span.inline-sym', { html: symSvg(s) });
 // Das Freispiel-Symbol jedes Automaten erscheint als goldenes Token im Stil des Automaten.
 const look = (m, s) => (s === m.scatter ? m.token.sym : s);
+// Automaten ohne Linien (Wege, Überall-Gewinne) und ihr Schild über den Walzen.
+const noLines = (m) => !!(m.ways || m.anywhere);
+const systemTag = (m) => (m.ways ? '243 WEGE' : m.anywhere ? 'GEWINNE ÜBERALL' : m.bothWays ? '⇄ BEIDE RICHTUNGEN' : m.mystery ? '? MYSTERY' : null);
 
 export function mount(root, rest = []) {
   const m = MACHINES[rest[0]];
@@ -128,24 +131,24 @@ export function mountMachine(root, m, opts = {}) {
 
   const duelBar = duel ? el('div.duel-bar', { 'aria-live': 'polite' }) : null;
 
-  const machine = el(`div.machine.machine--${m.id}${m.ways ? '.machine--ways' : ''}`,
-    el('div.machine__top',
+  const machine = el(`div.machine.machine--${m.id}${noLines(m) ? '.machine--ways' : ''}`,
+    el('div.machine__head', el('div.machine__top',
       el('div.bulbs', Array.from({ length: 22 }, (_, i) => el('i', { style: { animationDelay: `${(i % 2) * 0.35}s` } }))),
       el('div.machine__title', el('span', m.title[0]), el('b', m.title[1])),
       el('div.machine__jackpot', '★ 3× ', inlineSym(m.token.sym), ` = ${F.spins} FREISPIELE ★`)),
-    fsBanner,
-    el(`div.machine__window${m.ways ? '.machine__window--ways' : ''}`,
-      m.ways ? null : tagCol('l'),
-      el('div.reels-wrap', reelBox, paylines, m.ways ? el('div.ways-tag', '243 WEGE') : null),
-      m.ways ? null : tagCol('r')),
+    fsBanner),
+    el(`div.machine__window${noLines(m) ? '.machine__window--ways' : ''}`,
+      noLines(m) ? null : tagCol('l'),
+      el('div.reels-wrap', reelBox, paylines, systemTag(m) ? el('div.ways-tag', systemTag(m)) : null),
+      noLines(m) ? null : tagCol('r')),
     el('div.machine__display', el('div.lcd', el('small', 'GEWINN'), winNum), msg),
     duelBar,
-    offerSlot,
     el('div.machine__controls',
       duel
         ? el('div.control-group', el('span.control-label', 'Duell-Einsatz'), el('b.duel-bet', chipIcon(), fmt(bet)))
         : el('div.control-group', el('span.control-label', 'Einsatz'), betSel, lineBetInfo),
       el('div.control-group.control-group--spin', spinBtn, autoBtn)),
+    offerSlot,
     hint);
 
   const paytable = el('details.paytable', el('summary', '📋 Gewinntabelle, Freispiele & Regeln'), payBody);
@@ -154,13 +157,13 @@ export function mountMachine(root, m, opts = {}) {
 
   // ---------- Gewinntabelle
   function paintPaytable() {
-    const lineBet = m.ways ? bet / m.coins : bet / m.lines.length;
-    lineBetInfo.textContent = m.ways ? `${fmt(lineBet)} pro Weg` : `${fmt(lineBet)} pro Linie`;
+    const lineBet = noLines(m) ? bet / m.coins : bet / m.lines.length;
+    lineBetInfo.textContent = m.ways ? `${fmt(lineBet)} pro Weg` : m.anywhere ? `${fmt(bet)} Gesamteinsatz` : `${fmt(lineBet)} pro Linie`;
     const counts = [...new Set(Object.values(m.pays).flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
     const rows = Object.keys(m.pays).reverse().map((s) => el('div.pay-row', { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(s) }),
       el('span.pay-row__name', symName(s)),
-      ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
+      ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', m.anywhere && n === counts[0] ? `${n}+` : `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
     const wilds = Object.keys(m.wilds);
     const scatterRow = el('div.pay-row.pay-row--scatter', { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(m.token.sym) }),
@@ -170,8 +173,11 @@ export function mountMachine(root, m, opts = {}) {
     const rules = [
       m.ways
         ? 'Gewinne zählen auf 243 Wegen: gleiche Symbole auf benachbarten Walzen ab Walze 1, egal in welcher Reihe. Gewinn = Wert × Anzahl der Wege.'
+        : m.anywhere ? 'Gewinne überall: Es zählt nur, wie oft ein Symbol irgendwo im Fenster liegt – ab 5 Stück gewinnst du, egal auf welcher Walze oder in welcher Reihe. Jedes Symbol zahlt für sich.'
+        : m.bothWays ? `Gewinne zählen auf den ${m.lines.length} Linien in beide Richtungen: von links nach rechts und von rechts nach links. Eine volle Linie (5 gleiche) zählt einmal.`
         : `Gewinne zählen auf den ${m.lines.length} Linien von links nach rechts. Pro Linie zählt der höchste Gewinn.`,
-      wilds.length ? `${wilds.map((w) => (w === m.scatter ? m.token.name : symName(w))).filter((x, i, a) => a.indexOf(x) === i).join(' / ')} ersetzt jedes Symbol außer dem Scatter${m.wildReels ? ' (nur auf Walze 2–4)' : ''}.` : 'Ohne Wild – dafür mit Münzen in den Freispielen.',
+      m.mystery ? `Mystery-Muscheln: Alle Muscheln im Fenster verwandeln sich nach dem Stopp in dasselbe Symbol – im Grundspiel in ${m.mysteryPool.base.map(symName).join(', ')}, jedes gleich wahrscheinlich.` : null,
+      wilds.length ? `${wilds.map((w) => (w === m.scatter ? m.token.name : symName(w))).filter((x, i, a) => a.indexOf(x) === i).join(' / ')} ersetzt jedes Symbol außer dem Scatter${m.wildReels ? ' (nur auf Walze 2–4)' : ''}.` : m.anywhere ? 'Ohne Wild – dafür mit Multiplikator-Sternen in den Freispielen.' : 'Ohne Wild – dafür mit Münzen in den Freispielen.',
       `${m.token.name} zählt überall (Scatter, Gewinn × Gesamteinsatz). Pro Walze kann höchstens eins liegen – 3 auf 3 Walzen bringen ${F.spins} Freispiele mit dem Einsatz, der sie ausgelöst hat.`,
       `Upgrade-Rad: Chance auf ${F.spins * 2} statt ${F.spins} Freispiele – ${segs}.`,
       `${F.name}: ${F.text}`,
@@ -183,8 +189,9 @@ export function mountMachine(root, m, opts = {}) {
       el('ul.paytable__rules', rules.map((r) => el('li', r))),
       ...rows,
       scatterRow,
+      m.multValues ? el('div.pay-coins', el('b', 'Multiplikator-Sterne (nur Freispiele): '), ...Object.keys(m.multValues).map((c) => el('span.pay-coin', inlineSym(c)))) : null,
       m.coinValues ? el('div.pay-coins', el('b', 'Münzen (nur Freispiele): '), ...Object.entries(m.coinValues).map(([c, v]) => el('span.pay-coin', inlineSym(c), fmt(v * bet)))) : null,
-      m.ways ? null : el('div.lines-mini', m.lines.map((rows, i) => el('div.line-mini', { style: { '--lc': LINE_COLORS[i], '--reels': m.reels } },
+      noLines(m) ? null : el('div.lines-mini', m.lines.map((rows, i) => el('div.line-mini', { style: { '--lc': LINE_COLORS[i], '--reels': m.reels } },
         el('b', String(i + 1)),
         el('div.line-mini__grid', [0, 1, 2].map((row) => rows.map((rr) => el(`i${rr === row ? '.on' : ''}`))))))));
   }
@@ -213,6 +220,9 @@ export function mountMachine(root, m, opts = {}) {
     if (F.type === 'collect') fsExtra.replaceChildren(el('small', 'MULTIPLIKATOR'), el('b.fs-mult', `×${fs.mult}`));
     else if (F.type === 'expand') fsExtra.replaceChildren(el('small', 'SPEZIALSYMBOL'), fs.special ? inlineSym(fs.special) : el('b', '?'));
     else if (F.type === 'wildmult') fsExtra.replaceChildren(el('small', 'KRONEN'), inlineSym('crown2'), inlineSym('crown3'));
+    else if (F.type === 'multsum') fsExtra.replaceChildren(el('small', 'STERNE MULTIPLIZIEREN'), inlineSym('sm5'));
+    else if (F.type === 'expandwild') fsExtra.replaceChildren(el('small', 'WILDS WACHSEN'), inlineSym('wild'));
+    else if (F.type === 'mysteryplus') fsExtra.replaceChildren(el('small', 'MYSTERY: NUR TOP-SYMBOLE'), inlineSym('mystery'));
     else fsExtra.replaceChildren(el('small', 'MÜNZEN · LINIEN ×2'), inlineSym('coin5'));
   }
 
@@ -251,8 +261,10 @@ export function mountMachine(root, m, opts = {}) {
     for (const w of wins) markCells(w.cells);
   }
 
-  const winText = (w) => (w.line !== undefined
-    ? [`Linie ${w.line + 1}: ${w.count}× `, inlineSym(w.symbol), ` = ${fmt(w.amount)}`]
+  const winText = (w) => (w.anywhere
+    ? [`${w.count}× `, inlineSym(w.symbol), ` irgendwo = ${fmt(w.amount)}`]
+    : w.line !== undefined
+    ? [`Linie ${w.line + 1}${w.rtl ? ' ←' : ''}: ${w.count}× `, inlineSym(w.symbol), ` = ${fmt(w.amount)}`]
     : [inlineSym(w.symbol), ` ${w.count} Walzen × ${w.ways} ${w.ways === 1 ? 'Weg' : 'Wege'} = ${fmt(w.amount)}`]);
 
   function showWins(res, cycle = true) {
@@ -283,7 +295,7 @@ export function mountMachine(root, m, opts = {}) {
       for (let row = 0; row < m.rows; row++) if (next[row][r] === m.scatter) seen++;
     }
     const top = m.jackpot[0][0];
-    const lineTease = !m.ways && m.reels === 5 && m.lines.some((rows) => [0, 1, 2].every((reel) => {
+    const lineTease = !noLines(m) && m.reels === 5 && m.lines.some((rows) => [0, 1, 2].every((reel) => {
       const s = next[rows[reel]][reel];
       return s === top || L.isWild(m, s);
     }));
@@ -348,7 +360,8 @@ export function mountMachine(root, m, opts = {}) {
     msg.textContent = auto ? `Auto-Spin … noch ${auto - 1}` : 'Die Walzen drehen …';
     sfx.spinStart();
 
-    const next = L.spin(m);
+    const raw = L.spin(m);
+    const { grid: next, mystery } = L.reveal(m, raw, 'base');
     const res = L.evaluate(m, next, bet);
     if (res.total > 0) st.give(res.total, { hold: true });
     pending = { res, bet };
@@ -362,7 +375,8 @@ export function mountMachine(root, m, opts = {}) {
     }
     if (duel) { duelLeft--; duelScore += res.total; }
 
-    await animateReels(next, 'base');
+    await animateReels(raw, 'base');
+    if (mystery && alive) await revealMystery(mystery);
     grid = next;
     if (!alive) return;
     await present(res);
@@ -395,7 +409,7 @@ export function mountMachine(root, m, opts = {}) {
       if (res.jackpot) machine.classList.add('is-jackpot');
       showWins(res);
       const parts = [];
-      if (res.wins.length) parts.push(res.wins.length === 1 ? (m.ways ? '1 Gewinn' : '1 Gewinnlinie') : `${res.wins.length} ${m.ways ? 'Gewinne' : 'Gewinnlinien'}`);
+      if (res.wins.length) parts.push(res.wins.length === 1 ? (noLines(m) ? '1 Gewinn' : '1 Gewinnlinie') : `${res.wins.length} ${noLines(m) ? 'Gewinne' : 'Gewinnlinien'}`);
       if (res.scatter.amount) parts.push(`${res.scatter.count}× ${res.scatter.count > 1 ? m.token.many : m.token.name}: ${fmt(res.scatter.amount)}`);
       msg.textContent = `${parts.join(' · ')}!`;
       if (res.tier === 'big' || res.tier === 'mega' || res.tier === 'jackpot') {
@@ -448,7 +462,7 @@ export function mountMachine(root, m, opts = {}) {
       await sleep(calm() ? 150 : 700);
       if (!alive) return;
       const multBefore = fs.mult;
-      const { grid: g, res } = L.playFreeSpin(m, fs);
+      const { grid: g, raw, mystery, res } = L.playFreeSpin(m, fs);
       if (res.total) st.give(res.total, { hold: true });
       st.setFeature(fs);
       spinning = true;
@@ -458,7 +472,8 @@ export function mountMachine(root, m, opts = {}) {
       msg.textContent = `Freispiel ${fs.played} von ${fs.total} …`;
       fsCount.textContent = String(fs.played);
       sfx.spinStart();
-      await animateReels(g, 'free');
+      await animateReels(raw, 'free');
+      if (mystery && alive) await revealMystery(mystery);
       spinning = false;
       if (!alive) return;
       grid = g;
@@ -478,7 +493,44 @@ export function mountMachine(root, m, opts = {}) {
   };
   const cellEl = ([row, reel]) => reels[reel].strip.children[row];
 
+/** Mystery-Muscheln drehen sich um und zeigen alle dasselbe Symbol. */
+async function revealMystery(mystery) {
+  const nodes = mystery.cells.map(cellEl).filter(Boolean);
+  nodes.forEach((n) => n.classList.add('is-mystery'));
+  sfx.whoosh();
+  await sleep(calm() ? 80 : 450);
+  for (const n of nodes) {
+    const fresh = cell(mystery.symbol);
+    fresh.classList.add('is-revealed');
+    n.replaceWith(fresh);
+  }
+  sfx.coinLand();
+  msg.replaceChildren('Mystery: ', inlineSym(mystery.symbol), ` ${symName(mystery.symbol)}!`);
+  await sleep(calm() ? 80 : 500);
+}
+
   async function presentFree(res, multBefore) {
+if (res.wildReels && res.wildReels.length) {
+  for (const r of res.wildReels) {
+    const { strip, reel } = reels[r];
+    strip.replaceChildren(...[0, 1, 2].map((row) => cell(res.grid[row][r])));
+    reel.classList.add('is-expanded');
+    sfx.whoosh();
+    await sleep(calm() ? 40 : 320);
+  }
+}
+if (res.multCells && res.multCells.length && res.lineTotal) {
+  for (const c of res.multCells) {
+    const node = cellEl(c.cell);
+    node?.classList.add('is-coin');
+    floatText(node, `×${c.value}`, 'win');
+    sfx.coin();
+    await sleep(calm() ? 50 : 240);
+  }
+  fsExtra.classList.remove('is-pop');
+  void fsExtra.offsetWidth;
+  fsExtra.classList.add('is-pop');
+}
     if (F.type === 'collect' && res.multAdd) {
       markCells(res.scatter.cells);
       res.scatter.cells.forEach((c) => floatText(cellEl(c), '+1×', 'win'));
@@ -516,7 +568,7 @@ export function mountMachine(root, m, opts = {}) {
     if (res.total > 0) {
       machine.classList.add('is-winning');
       const parts = [];
-      if (res.lineTotal) parts.push(`${m.ways ? 'Wege' : 'Linien'}: ${fmt(res.lineTotal)}${res.mult > 1 ? ` (×${res.mult})` : ''}`);
+      if (res.lineTotal) parts.push(`${m.ways ? 'Wege' : m.anywhere ? 'Gewinne' : 'Linien'}: ${fmt(res.lineTotal)}${res.mult > 1 ? ` (×${res.mult})` : ''}`);
       if (res.coinTotal) parts.push(`Münzen: ${fmt(res.coinTotal)}`);
       if (res.scatter.amount) parts.push(`Scatter: ${fmt(res.scatter.amount)}`);
       if (res.expanded) parts.push(`${symName(res.expanded.symbol)} auf ${res.expanded.count} Walzen: ${fmt(res.expanded.amount)}`);

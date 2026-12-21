@@ -1336,3 +1336,39 @@ h1, h2, h3 { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .cell.is-token .sym, .cell.is-token::after, .cell.is-token::before, .mcard__sym.is-mid svg { animation: none; }
 }
+
+/* ------------------------------------------------------------ Feste Position des Spin-Knopfs */
+/* Freispiel-Banner liegt über dem Titel statt die Walzen nach unten zu schieben. */
+.machine__head { display: grid; margin-bottom: 14px; }
+.machine__head > * { grid-area: 1 / 1; }
+.machine__head .machine__top { margin-bottom: 0; }
+.machine__head .fs-banner { display: grid; visibility: hidden; margin: 0; align-self: center; }
+.machine.is-feature .machine__head .fs-banner { visibility: visible; }
+.machine.is-feature .machine__head .machine__top { visibility: hidden; }
+/* Meldungszeile mit fester Höhe (bis 3 Zeilen). */
+.machine__display { min-height: 64px; }
+.machine__msg { line-height: 1.3; max-height: 3.9em; overflow: hidden; align-content: center; }
+.offer-slot { margin: 14px 0 0; }
+@media (max-width: 760px) {
+  .machine__head { margin-bottom: 10px; }
+  .machine__display { min-height: 58px; }
+}
+/* Neue Systeme */
+.cell.is-mystery .sym { animation: mystery-flip 0.45s ease-in forwards; }
+.cell.is-revealed .sym { animation: mystery-in 0.45s ease-out; filter: drop-shadow(0 0 12px var(--cyan)) drop-shadow(0 0 4px #fff); }
+@keyframes mystery-flip { to { transform: rotateY(90deg) scale(1.1); filter: brightness(2); } }
+@keyframes mystery-in { from { transform: rotateY(90deg) scale(1.1); } to { transform: none; } }
+.machine--space { background: linear-gradient(180deg, #14205e, #0a0f33 40%, #05071d); }
+.machine--space .machine__jackpot { border-color: var(--cyan); box-shadow: 0 0 14px rgba(45, 226, 230, 0.5); }
+.machine--west { background: linear-gradient(180deg, #6a3410, #3a1a06 40%, #241004); }
+.machine--west .machine__jackpot { border-color: var(--orange); box-shadow: 0 0 14px rgba(255, 122, 24, 0.5); }
+.machine--ocean { background: linear-gradient(180deg, #0a4a7a, #06284a 40%, #041a33); }
+.machine--ocean .machine__jackpot { border-color: var(--cyan); box-shadow: 0 0 14px rgba(45, 226, 230, 0.5); }
+.machine--west .ways-tag { border-color: var(--orange); color: var(--orange); background: #2a1204; box-shadow: 0 0 12px rgba(255, 122, 24, 0.6); }
+.machine--ocean .ways-tag, .machine--space .ways-tag { border-color: var(--cyan); color: var(--cyan); background: #04223a; box-shadow: 0 0 12px rgba(45, 226, 230, 0.6); }
+.mcard--space { --m1: #1c2a7a; --m2: #05071d; --mc: #2de2e6; }
+.mcard--west { --m1: #7a3e12; --m2: #241004; --mc: #ff7a18; }
+.mcard--ocean { --m1: #0b5a8a; --m2: #041a33; --mc: #2de2e6; }
+.machine--space { box-shadow: 0 0 0 6px #05071d, 0 0 0 9px var(--cyan), 0 0 60px rgba(45, 226, 230, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
+.machine--west { box-shadow: 0 0 0 6px #241004, 0 0 0 9px var(--orange), 0 0 60px rgba(255, 122, 24, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }
+.machine--ocean { box-shadow: 0 0 0 6px #041a33, 0 0 0 9px var(--cyan), 0 0 60px rgba(45, 226, 230, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.25); }

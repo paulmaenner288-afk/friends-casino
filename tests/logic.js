@@ -91,7 +91,10 @@ export function runTests(report) {
       for (let i = 0; i < 1500; i++) {
         const g = slots.spin(m, mode);
         const fs = { mult: 1, special: m.specials ? m.specials[i % m.specials.length] : null };
-        const full = slots.evaluate(m, g, 1000, mode, fs);
+        // Mystery: Auswertung über alle möglichen Verwandlungen gemittelt (wie die Quote).
+        const full = slots.hasMystery(m, g)
+          ? { total: m.mysteryPool[mode].reduce((a, p) => a + slots.evaluate(m, g.map((row) => row.map((x) => (x === m.mystery ? p : x))), 1000, mode, fs).total, 0) / m.mysteryPool[mode].length }
+          : slots.evaluate(m, g, 1000, mode, fs);
         const s = slots.score(m, g, mode);
         const exp = m.specials && mode === 'free' ? slots.expandCore(m, g, fs.special) / m.lines.length : 0;
         if (Math.abs(full.total / 1000 - s.w - exp) > 1e-9 && !(m.feature.type === 'collect' && mode === 'free')) same = false;
@@ -99,7 +102,38 @@ export function runTests(report) {
       }
     }
   }
-  t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
+t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
+
+  // ---------- Neue Systeme
+  const sp = M.space;
+  const g5 = [['ufo', 'planet1', 'ufo', 'planet2', 'comet'], ['planet3', 'ufo', 'planet1', 'rocket', 'ufo'], ['planet2', 'comet', 'ufo', 'planet3', 'rocket']];
+  const rsp = slots.evaluate(sp, g5, 100);
+  const uw = rsp.wins.find((w) => w.symbol === 'ufo');
+  t('Überall-Gewinne: 5 UFOs irgendwo zahlen', uw && uw.count === 5 && uw.amount === sp.pays.ufo[5] * 10, uw && String(uw.amount));
+  const g4 = g5.map((row) => row.map((x, i) => (x === 'ufo' && i === 4 ? 'comet' : x)));
+  t('Überall-Gewinne: 4 UFOs zahlen nichts', !slots.evaluate(sp, g4, 100).wins.some((w) => w.symbol === 'ufo'));
+  t('Überall-Gewinne: ab 10 gilt die höchste Stufe', slots.anywherePay(sp, 'ufo', 13) === sp.pays.ufo[10]);
+  const gm7 = g5.map((row) => row.slice());
+  gm7[0][1] = 'sm2'; gm7[2][3] = 'sm5';
+  const rm = slots.evaluate(sp, gm7, 100, 'free', { mult: 1 });
+  t('Freispiele (Sterne): Sterne zählen zusammen ×2 + ×5 = ×7', rm.mult === 7 && rm.lineTotal === sp.pays.ufo[5] * 10 * 7, `×${rm.mult} = ${rm.lineTotal}`);
+  const we = M.west;
+  const gwr = [['rj', 'rq', 'rk', 'ra', 'r10'], ['ra', 'rq', 'cactus', 'cactus', 'cactus'], ['rk', 'rj', 'r10', 'rq', 'rk']];
+  const rw = slots.evaluate(we, gwr, 100);
+  const rtl = rw.wins.find((w) => w.rtl);
+  t('Beide Richtungen: Gewinn von rechts zählt', rtl && rtl.symbol === 'cactus' && rtl.count === 3 && rtl.cells[0][1] === 4, rtl && `${rtl.count}× ${rtl.symbol}`);
+  const gfull = [['rj', 'rq', 'rk', 'ra', 'r10'], ['hat', 'hat', 'hat', 'hat', 'hat'], ['rk', 'rj', 'r10', 'rq', 'rk']];
+  const hatWins = slots.evaluate(we, gfull, 100).wins.filter((w) => w.symbol === 'hat' && w.line === 0);
+  t('Beide Richtungen: volle Linie zählt nur einmal', hatWins.length === 1 && hatWins[0].count === 5);
+  const gx = [['rj', 'rq', 'wild', 'ra', 'r10'], ['nugget', 'nugget', 'rk', 'r10', 'rk'], ['rk', 'rj', 'r10', 'rq', 'rq']];
+  const rx = slots.evaluate(we, gx, 100, 'free', { mult: 1 });
+  const nug = rx.wins.find((w) => w.symbol === 'nugget' && w.line === 0);
+  t('Freispiele (Sheriff): Wild wächst über die ganze Walze', rx.wildReels.join() === '2' && rx.grid[1][2] === 'wild' && nug && nug.count === 3, nug && `${nug.count}× nugget`);
+  const oc = M.ocean;
+  const go = [['rj', 'mystery', 'rk', 'ra', 'rq'], ['fish', 'mystery', 'mystery', 'rk', 'rj'], ['rq', 'ra', 'rj', 'mystery', 'rk']];
+  const rv = slots.reveal(oc, go, 'base', () => oc.mysteryPool.base.indexOf('pearl'));
+  t('Mystery: alle Muscheln werden dasselbe Symbol', rv.mystery.cells.length === 4 && rv.grid.flat().filter((x) => x === 'pearl').length === 4 && !rv.grid.flat().includes('mystery'));
+  t('Mystery: Freispiele nur Top-Symbole oder Wild', oc.mysteryPool.free.every((x) => ['fish', 'seahorse', 'octopus', 'pearl', 'wild'].includes(x)));
   t('Slots: Upgrade-Rad 2/4/8 von 8 Feldern', [3, 4, 5].map((k) => slots.upgradeWheel(fo, k).filter((x) => x === 20).length).join() === '2,4,8');
   const ufs = slots.startFeature(fo, 3, 100);
   const idx20 = slots.upgradeWheel(fo, 3).indexOf(20);

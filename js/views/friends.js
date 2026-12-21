@@ -8,7 +8,7 @@ import { chipIcon, modal, confirmDialog, go } from '../ui.js';
 import { toast, confetti } from '../fx.js';
 import { sfx } from '../audio.js';
 import { symSvg } from '../symbols.js';
-import { MACHINES, MACHINE_ORDER, BETS } from '../games/slot-machines.js';
+import { MACHINES, DUEL_MACHINES, BETS } from '../games/slot-machines.js';
 import { mountMachine } from '../games/slots.js';
 
 export const DUEL_SPINS = 10;
@@ -436,7 +436,7 @@ function openDuelSetup(p) {
   const bets = el('div.dsetup__bets', { role: 'radiogroup', 'aria-label': 'Einsatz pro Spin' });
   const cost = el('p.dsetup__cost');
   const paint = () => {
-    machines.replaceChildren(...MACHINE_ORDER.map((id) => {
+    machines.replaceChildren(...DUEL_MACHINES.map((id) => {
       const m = MACHINES[id];
       return el(`button.dsetup__m${id === machine ? '.is-on' : ''}`, {
         type: 'button', role: 'radio', 'aria-checked': String(id === machine), onclick: () => { machine = id; sfx.click(); paint(); },

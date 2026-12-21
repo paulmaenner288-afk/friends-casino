@@ -42,6 +42,11 @@ export const SYMBOL_NAMES = {
   topaz: 'Topas', amethyst: 'Amethyst', emerald: 'Smaragd', sapphire: 'Saphir', ruby: 'Rubin', goldbar: 'Goldbarren',
   crown: 'Krone', crown2: 'Krone ×2', crown3: 'Krone ×3', orb: 'Zauberkugel',
   bar: 'BAR', coin1: 'Münze ×1', coin2: 'Münze ×2', coin5: 'Münze ×5',
+  planet1: 'Roter Planet', planet2: 'Blauer Planet', planet3: 'Grüner Planet', ringplanet: 'Ringplanet',
+  comet: 'Komet', rocket: 'Rakete', ufo: 'UFO', gplanet: 'Goldener Planet',
+  sm2: 'Stern ×2', sm3: 'Stern ×3', sm5: 'Stern ×5', sm10: 'Stern ×10',
+  cactus: 'Kaktus', hat: 'Cowboyhut', horseshoe: 'Hufeisen', nugget: 'Goldnugget', badge: 'Sheriffstern',
+  fish: 'Fisch', seahorse: 'Seepferdchen', octopus: 'Krake', pearl: 'Perle', mystery: 'Mystery-Muschel', trident: 'Dreizack',
 };
 
 const same = (n, counts) => Array.from({ length: n }, () => ({ ...counts }));
@@ -56,6 +61,20 @@ const PIRATES_EDGE = { ...PIRATES, chest: 1, ra: 5 };
 // Juwelen-Wege: Kronen nur auf Walze 2–4.
 const GEMS = { topaz: 6, amethyst: 6, emerald: 5, sapphire: 5, ruby: 4, goldbar: 3, diamond: 2, orb: 1 };
 // Neon 777: in den Freispielen Münzen; die ×5-Münze nur auf der mittleren Walze.
+// Sternenstaub: Überall-Gewinne; in den Freispielen Multiplikator-Sterne.
+const SPACE = { planet1: 6, planet2: 6, planet3: 5, ringplanet: 4, comet: 3, rocket: 2, ufo: 2, gplanet: 1 };
+const SPACE_FREE = { ...SPACE, sm2: 1 };
+const SPACE_FREE_MID = { ...SPACE, sm2: 1, sm3: 1, sm5: 1 };
+const SPACE_FREE_C = { ...SPACE, sm2: 1, sm10: 1 };
+// Sheriff-Stern: Wilds nur auf Walze 2–4, in den Freispielen öfter (und sie wachsen).
+const WEST = { r10: 5, rj: 5, rq: 5, rk: 4, ra: 4, cactus: 3, hat: 3, horseshoe: 2, nugget: 2, badge: 1 };
+const WEST_MID = { ...WEST, wild: 2 };
+const WEST_FREE_MID = { ...WEST, wild: 2 };
+// Perlen der Tiefsee: Mystery-Muscheln, in den Freispielen mehr davon.
+const OCEAN = { rj: 5, rq: 5, rk: 4, ra: 4, fish: 3, seahorse: 3, octopus: 2, pearl: 2, mystery: 3, trident: 1 };
+const OCEAN_MID = { ...OCEAN, wild: 1 };
+const OCEAN_FREE = { ...OCEAN, mystery: 5 };
+const OCEAN_FREE_MID = { ...OCEAN, mystery: 5, wild: 1 };
 const NEON_FREE = { cherry: 9, lemon: 9, bell: 7, bar: 5, seven: 3, star: 1, coin1: 2, coin2: 1 };
 const NEON_FREE_MID = { cherry: 9, lemon: 9, bell: 7, bar: 5, seven: 3, star: 1, coin1: 2, coin5: 1 };
 
@@ -212,6 +231,133 @@ export const MACHINES = {
     seed: 32452843,
     rtp: 0.96653,
   },
+  space: {
+    id: 'space',
+    name: 'Sternenstaub',
+    title: ['STERNEN', 'STAUB'],
+    kind: 'Überall-Gewinne',
+    tag: '5 Walzen · Gewinne überall',
+    system: 'anywhere',
+    feature: {
+      type: 'multsum',
+      name: 'Freispiele mit Multiplikator-Sternen',
+      text: 'In den Freispielen landen Multiplikator-Sterne (×2, ×3, ×5, ×10). Gibt es einen Gewinn, werden alle Sterne im Fenster zusammengezählt und der Gewinn damit multipliziert. 3 Goldene Planeten bringen +10 Freispiele.',
+      spins: 10,
+      upgrade: { 3: 2, 4: 4, 5: 8 },
+      retrigger: 10,
+    },
+    reels: 5,
+    rows: 3,
+    anywhere: true,
+    coins: 10,
+    wilds: {},
+    scatter: 'gplanet',
+    token: { sym: 'tok-space', name: 'Goldener Planet', many: 'Goldene Planeten' },
+    multValues: { sm2: 2, sm3: 3, sm5: 5, sm10: 10 },
+    pays: {
+      planet1: { 5: 6, 6: 13, 7: 25, 8: 50, 9: 100, 10: 200 },
+      planet2: { 5: 6, 6: 13, 7: 25, 8: 50, 9: 100, 10: 200 },
+      planet3: { 5: 13, 6: 21, 7: 40, 8: 80, 9: 150, 10: 300 },
+      ringplanet: { 5: 20, 6: 32, 7: 60, 8: 125, 9: 250, 10: 500 },
+      comet: { 5: 32, 6: 62, 7: 125, 8: 250, 9: 500, 10: 1000 },
+      rocket: { 5: 60, 6: 150, 7: 300, 8: 600, 9: 1250, 10: 2500 },
+      ufo: { 5: 125, 6: 300, 7: 600, 8: 1500, 9: 3000, 10: 6000 },
+    },
+    scatterPays: { 3: 2, 4: 10, 5: 50 },
+    base: same(5, SPACE),
+    free: [SPACE_FREE, SPACE_FREE_MID, SPACE_FREE_C, SPACE_FREE_MID, SPACE_FREE],
+    jackpot: [['ufo', 10]],
+    seed: 49979687,
+    rtp: 0.96536,
+  },
+
+  west: {
+    id: 'west',
+    name: 'Sheriff-Stern',
+    title: ['SHERIFF', 'STERN'],
+    kind: 'Beide Richtungen',
+    tag: '5 Walzen · 10 Linien ⇄',
+    bothWays: true,
+    feature: {
+      type: 'expandwild',
+      name: 'Freispiele mit wachsenden Wilds',
+      text: 'In den Freispielen wächst jedes Wild auf seiner Walze nach oben und unten und füllt sie komplett aus – vor der Auswertung. 3 Sheriffsterne bringen +10 Freispiele.',
+      spins: 10,
+      upgrade: { 3: 2, 4: 4, 5: 8 },
+      retrigger: 10,
+    },
+    reels: 5,
+    rows: 3,
+    lines: LINES_10,
+    wilds: { wild: 1 },
+    wildReels: [1, 2, 3],
+    scatter: 'badge',
+    token: { sym: 'tok-west', name: 'Goldener Sheriffstern', many: 'Goldene Sheriffsterne' },
+    pays: {
+      r10: { 3: 5, 4: 15, 5: 60 },
+      rj: { 3: 5, 4: 15, 5: 60 },
+      rq: { 3: 5, 4: 20, 5: 75 },
+      rk: { 3: 5, 4: 20, 5: 75 },
+      ra: { 3: 8, 4: 30, 5: 100 },
+      cactus: { 3: 20, 4: 60, 5: 175 },
+      hat: { 3: 20, 4: 90, 5: 300 },
+      horseshoe: { 3: 30, 4: 125, 5: 450 },
+      nugget: { 3: 60, 4: 250, 5: 1200 },
+    },
+    scatterPays: { 3: 2, 4: 10, 5: 50 },
+    base: [WEST, WEST_MID, WEST_MID, WEST_MID, WEST],
+    free: [WEST, WEST_FREE_MID, WEST_FREE_MID, WEST_FREE_MID, WEST],
+    jackpot: [['nugget', 5]],
+    seed: 86028121,
+    rtp: 0.96302,
+  },
+
+  ocean: {
+    id: 'ocean',
+    name: 'Perlen der Tiefsee',
+    title: ['PERLEN DER', 'TIEFSEE'],
+    kind: 'Mystery',
+    tag: '5 Walzen · 10 Linien · Mystery',
+    feature: {
+      type: 'mysteryplus',
+      name: 'Mystery-Freispiele',
+      text: 'In den Freispielen liegen mehr Mystery-Muscheln auf den Walzen, und sie verwandeln sich nur in Top-Symbole oder ins Wild. 3 Goldene Dreizacke bringen +10 Freispiele.',
+      spins: 10,
+      upgrade: { 3: 2, 4: 4, 5: 8 },
+      retrigger: 10,
+    },
+    reels: 5,
+    rows: 3,
+    lines: LINES_10,
+    wilds: { wild: 1 },
+    wildReels: [1, 2, 3],
+    scatter: 'trident',
+    token: { sym: 'tok-ocean', name: 'Goldener Dreizack', many: 'Goldene Dreizacke' },
+    mystery: 'mystery',
+    mysteryPool: {
+      base: ['rj', 'rq', 'rk', 'ra', 'fish', 'seahorse', 'octopus', 'pearl'],
+      free: ['fish', 'seahorse', 'octopus', 'pearl', 'wild'],
+    },
+    pays: {
+      rj: { 3: 7, 4: 20, 5: 75 },
+      rq: { 3: 7, 4: 20, 5: 75 },
+      rk: { 3: 9, 4: 30, 5: 100 },
+      ra: { 3: 9, 4: 30, 5: 100 },
+      fish: { 3: 20, 4: 75, 5: 225 },
+      seahorse: { 3: 30, 4: 110, 5: 375 },
+      octopus: { 3: 45, 4: 175, 5: 600 },
+      pearl: { 3: 75, 4: 375, 5: 2500 },
+    },
+    scatterPays: { 3: 2, 4: 10, 5: 50 },
+    base: [OCEAN, OCEAN_MID, OCEAN_MID, OCEAN_MID, OCEAN],
+    free: [OCEAN_FREE, OCEAN_FREE_MID, OCEAN_FREE_MID, OCEAN_FREE_MID, OCEAN_FREE],
+    jackpot: [['pearl', 5]],
+    seed: 67867967,
+    rtp: 0.96462,
+  },
 };
 
-export const MACHINE_ORDER = ['fortune', 'pirates', 'gems', 'neon'];
+export const MACHINE_ORDER = ['fortune', 'pirates', 'gems', 'neon', 'space', 'west', 'ocean'];
+
+/** Automaten, die der Server für Duelle annimmt. */
+export const DUEL_MACHINES = ['fortune', 'pirates', 'gems', 'neon'];

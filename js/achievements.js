@@ -25,7 +25,7 @@ export const ACHIEVEMENTS = [
   { id: 'marathon', icon: '🏃', name: 'Dauerzocker', desc: 'Spiele 500 Runden.', test: (s) => st.totalRounds(s) >= 500, progress: (s) => [st.totalRounds(s), 500] },
 { id: 'freespins', icon: '🍀', name: 'Freispiel-Glück', desc: 'Löse am Automaten Freispiele aus (3 Bonus-Symbole).', test: (s) => s.stats.c.freeSpins >= 1 },
 { id: 'upgrade', icon: '🎡', name: 'Upgrade!', desc: 'Dreh das Upgrade-Rad auf 20 Freispiele.', test: (s) => s.stats.c.fsUpgrades >= 1 },
-{ id: 'machines', icon: '🎰', name: 'Automaten-Kenner', desc: 'Spiele jeden der 4 Spielautomaten.', test: (s) => Object.keys(s.stats.machines || {}).length >= 4, progress: (s) => [Object.keys(s.stats.machines || {}).length, 4] },
+{ id: 'machines', icon: '🎰', name: 'Automaten-Kenner', desc: 'Spiele 4 verschiedene Spielautomaten.', test: (s) => Object.keys(s.stats.machines || {}).length >= 4, progress: (s) => [Object.keys(s.stats.machines || {}).length, 4] },
 { id: 'cards', icon: '♥️', name: 'Kartenglück', desc: 'Errate beim Risiko 5 Karten in Folge.', test: (s) => s.stats.c.cardBest >= 5, progress: (s) => [s.stats.c.cardBest || 0, 5] },
 { id: 'ladder', icon: '🪜', name: 'Himmelsleiter', desc: 'Klettere auf der Risikoleiter bis ganz nach oben (64-fach).', test: (s) => s.stats.c.ladderTop >= 1 },
 { id: 'risk', icon: '🎲', name: 'Risikofreudig', desc: 'Gewinne 10-mal ein Risiko.', test: (s) => s.stats.c.gambleWins >= 10, progress: (s) => [s.stats.c.gambleWins || 0, 10] },

@@ -186,27 +186,148 @@ function expandCore(m, grid, sym) {
   return p ? p * m.lines.length : 0; // in Linieneinsätzen
 }
 
-const linesOrCoins = (m) => (m.ways ? m.coins : m.lines.length);
+// ---------------------------------------------------------------- Neue Systeme
+
+/** Überall-Gewinne: Gewinn nach Anzahl gleicher Symbole irgendwo im Fenster (höchste Stufe ≤ Anzahl). */
+const payCache = new Map();
+function anywherePays(m) {
+  let t = payCache.get(m.id);
+  if (!t) {
+    t = {};
+    const cells = m.reels * m.rows;
+    for (const sym of Object.keys(m.pays)) {
+      const arr = new Array(cells + 1).fill(0);
+      let cur = 0;
+      for (let n = 0; n <= cells; n++) { if (m.pays[sym][n]) cur = m.pays[sym][n]; arr[n] = cur; }
+      t[sym] = arr;
+    }
+    payCache.set(m.id, t);
+  }
+  return t;
+}
+const CNT = new Map();
+function anywhereTotal(m, grid) {
+  const t = anywherePays(m);
+  CNT.clear();
+  for (let row = 0; row < m.rows; row++) {
+    for (let r = 0; r < m.reels; r++) { const s = grid[row][r]; CNT.set(s, (CNT.get(s) || 0) + 1); }
+  }
+  let w = 0;
+  for (const [s, n] of CNT) { const a = t[s]; if (a) w += a[n]; }
+  return w;
+}
+export const anywherePay = (m, sym, n) => anywherePays(m)[sym][Math.min(n, m.reels * m.rows)];
+
+/** Summe der Multiplikator-Sterne im Fenster (0 = keiner). */
+function multSum(m, grid) {
+  if (!m.multValues) return 0;
+  let v = 0;
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) v += m.multValues[grid[row][r]] || 0;
+  return v;
+}
+
+/** Wachsende Wilds: jede Walze mit einem Wild wird ganz zum Wild. → Raster (Puffer) + Walzen */
+const bufs = new Map();
+function buffer(m, key) {
+  const k = m.id + key;
+  let b = bufs.get(k);
+  if (!b) { b = Array.from({ length: m.rows }, () => new Array(m.reels)); bufs.set(k, b); }
+  return b;
+}
+const XW = { reels: [] };
+function expandWilds(m, grid) {
+  const g = buffer(m, ':xw');
+  XW.reels = [];
+  for (let r = 0; r < m.reels; r++) {
+    let wild = null;
+    for (let row = 0; row < m.rows; row++) if (m.wilds[grid[row][r]] !== undefined) { wild = grid[row][r]; break; }
+    if (wild) XW.reels.push(r);
+    for (let row = 0; row < m.rows; row++) g[row][r] = wild || grid[row][r];
+  }
+  return g;
+}
+
+/** Spiegelbild (Walzen von rechts nach links) für Gewinne in beide Richtungen. */
+function mirror(m, grid) {
+  const g = buffer(m, ':mir');
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) g[row][r] = grid[row][m.reels - 1 - r];
+  return g;
+}
+const revCache = new Map();
+const revLines = (m) => { let v = revCache.get(m.id); if (!v) { v = m.lines.map((l) => [...l].reverse()); revCache.set(m.id, v); } return v; };
+
+/** Linien eines Rasters zusammenzählen (in Linieneinsätzen), bei bothWays auch von rechts. */
+function linesTotal(m, grid) {
+  let w = 0;
+  const L = m.lines;
+  if (!m.bothWays) { for (let li = 0; li < L.length; li++) w += lineCore(m, grid, L[li]); return w; }
+  const mg = mirror(m, grid);
+  const RL = revLines(m);
+  for (let li = 0; li < L.length; li++) {
+    w += lineCore(m, grid, L[li]);
+    if (LR.count === m.reels) continue;
+    w += lineCore(m, mg, RL[li]);
+  }
+  return w;
+}
+
+/** Mystery-Symbole: alle verwandeln sich in dasselbe Symbol. */
+export function hasMystery(m, grid) {
+  if (!m.mystery) return false;
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (grid[row][r] === m.mystery) return true;
+  return false;
+}
+function revealWith(m, grid, sym, out) {
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) { const s = grid[row][r]; out[row][r] = s === m.mystery ? sym : s; }
+  return out;
+}
+/** Mystery aufdecken: zufälliges Symbol aus dem Pool des Modus. → { grid, mystery: { symbol, cells } | null } */
+export function reveal(m, grid, mode = 'base', rand = randInt) {
+  if (!hasMystery(m, grid)) return { grid, mystery: null };
+  const pool = m.mysteryPool[mode];
+  const symbol = pool[rand(pool.length)];
+  const cells = [];
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (grid[row][r] === m.mystery) cells.push([row, r]);
+  return { grid: revealWith(m, grid, symbol, Array.from({ length: m.rows }, () => new Array(m.reels))), mystery: { symbol, cells } };
+}
+
+const linesOrCoins = (m) => (m.ways || m.anywhere ? m.coins : m.lines.length);
 
 /**
  * Schnelle Bewertung in Vielfachen des Gesamteinsatzes, ohne Details.
  * out.w = Gewinn (bei „collect“ ohne Multiplikator), out.c = Anzahl Scatter.
  */
 function scoreInto(m, grid, mode, out) {
+  if (m.mystery && hasMystery(m, grid)) {
+    const pool = m.mysteryPool[mode];
+    const g = buffer(m, ':my');
+    let w = 0;
+    for (const p of pool) { scoreCore(m, revealWith(m, grid, p, g), mode, out); w += out.w; }
+    out.w = w / pool.length;
+    return out;
+  }
+  return scoreCore(m, grid, mode, out);
+}
+
+function scoreCore(m, grid, mode, out) {
   const F = m.feature;
   const free = mode === 'free';
   const unit = linesOrCoins(m);
+  const c = scatterCount(m, grid);
+  const g = free && F.type === 'expandwild' ? expandWilds(m, grid) : grid;
   let w = 0;
   if (m.ways) {
-    for (const sym in m.pays) w += waysCore(m, grid, sym);
+    for (const sym in m.pays) w += waysCore(m, g, sym);
+  } else if (m.anywhere) {
+    w = anywhereTotal(m, g);
   } else {
-    for (let li = 0; li < m.lines.length; li++) w += lineCore(m, grid, m.lines[li]);
+    w = linesTotal(m, g);
   }
   w /= unit;
   if (free && F.lineMult) w *= F.lineMult;
-  const c = scatterCount(m, grid);
+  if (free && F.type === 'multsum' && w > 0) { const k = multSum(m, g); if (k) w *= k; }
   if (!(free && F.type === 'collect') && m.scatterPays[c]) w += m.scatterPays[c];
-  if (free && F.type === 'coins') w += coinSum(m, grid);
+  if (free && F.type === 'coins') w += coinSum(m, g);
   out.w = w;
   out.c = c;
   return out;
@@ -218,12 +339,19 @@ function scoreInto(m, grid, mode, out) {
  * Gesamtauswertung eines Rasters bei Gesamteinsatz bet.
  * mode 'free' wertet einen Freispiel-Spin aus; fs ist dann der Freispiel-Zustand.
  */
-export function evaluate(m, grid, bet, mode = 'base', fs = null) {
+export function evaluate(m, raw, bet, mode = 'base', fs = null) {
   const F = m.feature;
   const free = mode === 'free';
+  let grid = raw;
+  let wildReels = [];
+  if (free && F.type === 'expandwild') {
+    const g = expandWilds(m, raw);
+    wildReels = XW.reels.slice();
+    grid = g.map((row) => row.slice());
+  }
   const wins = [];
   const scatterCells = [];
-  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (grid[row][r] === m.scatter) scatterCells.push([row, r]);
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) if (raw[row][r] === m.scatter) scatterCells.push([row, r]);
   const sc = scatterCells.length;
 
   let mult = 1;
@@ -233,6 +361,15 @@ export function evaluate(m, grid, bet, mode = 'base', fs = null) {
     mult = (fs ? fs.mult : 1) + multAdd;
   }
   if (free && F.lineMult) mult = F.lineMult;
+  const multCells = [];
+  let multTotal = 0;
+  if (free && F.type === 'multsum') {
+    for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) {
+      const v = m.multValues[grid[row][r]];
+      if (v) { multCells.push({ cell: [row, r], value: v }); multTotal += v; }
+    }
+    if (multTotal) mult = multTotal;
+  }
 
   let lineTotal = 0;
   if (m.ways) {
@@ -251,16 +388,39 @@ export function evaluate(m, grid, bet, mode = 'base', fs = null) {
       lineTotal += amount;
       wins.push({ symbol: sym, count: WR.count, ways: WR.ways, amount, cells });
     }
-  } else {
-    const lineBet = bet / m.lines.length;
-    m.lines.forEach((rows, li) => {
-      const x = lineCore(m, grid, rows);
-      if (!x) return;
+} else if (m.anywhere) {
+  const coin = bet / m.coins;
+  const counts = {};
+  for (let row = 0; row < m.rows; row++) for (let r = 0; r < m.reels; r++) (counts[grid[row][r]] ||= []).push([row, r]);
+  for (const sym of Object.keys(m.pays)) {
+    const cells = counts[sym] || [];
+    const v = cells.length ? anywherePay(m, sym, cells.length) : 0;
+    if (!v) continue;
+    const amount = Math.round(v * coin * mult);
+    lineTotal += amount;
+    wins.push({ symbol: sym, count: cells.length, anywhere: true, amount, cells });
+  }
+} else {
+  const lineBet = bet / m.lines.length;
+  const mg = m.bothWays ? mirror(m, grid) : null;
+  const RL = m.bothWays ? revLines(m) : null;
+  m.lines.forEach((rows, li) => {
+    const x = lineCore(m, grid, rows);
+    const full = LR.count === m.reels;
+    if (x) {
       const amount = Math.round(x * lineBet * mult);
       lineTotal += amount;
       wins.push({ line: li, symbol: LR.symbol, count: LR.count, mult: x, amount, cells: rows.slice(0, LR.count).map((row, reel) => [row, reel]) });
-    });
-  }
+    }
+    if (!m.bothWays || full) return;
+    const y = lineCore(m, mg, RL[li]);
+    if (!y) return;
+    const amount = Math.round(y * lineBet * mult);
+    lineTotal += amount;
+    const n = LR.count;
+    wins.push({ line: li, rtl: true, symbol: LR.symbol, count: n, mult: y, amount, cells: Array.from({ length: n }, (_, i) => [rows[m.reels - 1 - i], m.reels - 1 - i]) });
+  });
+}
 
   const scatterPay = !(free && F.type === 'collect') && m.scatterPays[sc] ? m.scatterPays[sc] * bet : 0;
 
@@ -292,7 +452,7 @@ export function evaluate(m, grid, bet, mode = 'base', fs = null) {
   const trigger = !free && sc >= 3 ? sc : 0;
   const retrigger = free && F.retrigger && sc >= 3 ? F.retrigger : 0;
   return {
-    wins, lineTotal, mult, multAdd, coins, coinTotal, expanded, total, tier, jackpot, trigger, retrigger,
+    wins, lineTotal, mult, multAdd, coins, coinTotal, expanded, total, tier, jackpot, trigger, retrigger, grid, wildReels, multCells, multTotal,
     scatter: { count: sc, cells: scatterCells, amount: scatterPay },
   };
 }
@@ -339,7 +499,8 @@ export function pickSpecial(m, fs, rand = randInt) {
 
 /** Einen Freispiel-Spin ausführen und den Zustand fortschreiben. */
 export function playFreeSpin(m, fs, rand = randInt) {
-  const grid = spin(m, 'free', rand);
+  const raw = spin(m, 'free', rand);
+  const { grid, mystery } = reveal(m, raw, 'free', rand);
   const res = evaluate(m, grid, fs.bet, 'free', fs);
   fs.played++;
   if (m.feature.type === 'collect') fs.mult += res.multAdd;
@@ -349,7 +510,7 @@ export function playFreeSpin(m, fs, rand = randInt) {
     if (fs.total > before) fs.retriggers++;
   }
   fs.won += res.total;
-  return { grid, res };
+  return { grid, raw, mystery, res };
 }
 
 export const featureLeft = (fs) => Math.max(0, fs.total - fs.played);
