@@ -8,8 +8,9 @@ import { cardEl, flipCard } from '../cards.js';
 import { gameHeader, chipIcon, chipToken, modal } from '../ui.js';
 import { toast, confetti, floatText, bigWin } from '../fx.js';
 import { brokeHint } from '../bonus.js';
-import { PokerGame, BOT_NAMES, makeStyle, botDecide, evaluate, describeHole, equity, STREET_NAMES } from './poker-logic.js';
+import { PokerGame, BOT_NAMES, makeStyle, botDecide, evaluate, describeHole, STREET_NAMES } from './poker-logic.js';
 import { friendsSection } from './mp-poker.js';
+import { rolesOf, paintRoles, actionBadge, actionHint, callout, actKind } from './poker-help.js';
 
 const TABLES = [
   { id: 'rookie', name: 'Anfänger-Tisch', sb: 10, bb: 20, icon: '🍀' },
@@ -17,6 +18,11 @@ const TABLES = [
   { id: 'high', name: 'Highroller-Tisch', sb: 250, bb: 500, icon: '💎' },
 ];
 const BUYIN_BB = 100;
+const STREET_HINT = {
+  flop: 'Drei Gemeinschaftskarten liegen offen – jeder darf sie nutzen',
+  turn: 'Die vierte Gemeinschaftskarte – neue Setzrunde',
+  river: 'Die fünfte und letzte Gemeinschaftskarte – letzte Setzrunde',
+};
 const MIN_BB = 20;
 const POSITIONS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
 const PREF_KEY = 'friendsCasino.pokerPrefs';
@@ -93,7 +99,7 @@ export function mount(root) {
   }
 
   // ---------------------------------------------------------------- Tisch-Aufbau
-  let felt; let boardEl; let potEl; let streetEl; let banner; let seatEls = []; let controls; let strengthEl; let logEl; let bottomBar;
+  let felt; let boardEl; let potEl; let streetEl; let banner; let seatEls = []; let controls; let strengthEl; let logEl; let bottomBar; let say;
 
   function buildTable() {
     const pos = POSITIONS[g.seats.length];
@@ -102,20 +108,21 @@ export function mount(root) {
         el('div.pseat__cards'),
         el('div.pseat__plate',
           el('span.pseat__avatar', { style: s.human ? { '--c': s.color } : null }, s.avatar),
-          el('div.pseat__info', el('b.pseat__name'), el('span.pseat__stack'))),
+          el('div.pseat__info', el('b.pseat__name'), el('span.pseat__stack')),
+          el('div.pseat__roles')),
         el('div.pseat__action'),
         el('div.pseat__hand'),
-        el('div.pseat__bet'),
-        el('div.dealer-btn', 'D'));
+        el('div.pseat__bet'));
       return node;
     });
     boardEl = el('div.board-cards', Array.from({ length: 5 }, () => el('div.board-slot')));
     potEl = el('div.pot', chipIcon(), el('span', 'Pot '), el('b', '0'));
     streetEl = el('div.street');
     banner = el('div.table-banner.table-banner--poker', { 'aria-live': 'polite' });
+    say = callout();
     felt = el('div.felt.felt--poker',
       el('div.felt__rim'),
-      el('div.poker-center', streetEl, boardEl, potEl, el('div.blinds', `${T.name} · Blinds ${fmt(T.sb)}/${fmt(T.bb)}`)),
+      el('div.poker-center', say.node, streetEl, boardEl, potEl, el('div.blinds', `${T.name} · Blinds ${fmt(T.sb)}/${fmt(T.bb)}`)),
       ...seatEls,
       banner);
     strengthEl = el('div.hand-strength', { 'aria-live': 'polite' });
@@ -130,7 +137,7 @@ export function mount(root) {
     // Tisch und Aktionsleiste (mit Raise-Regler) passen zusammen in die Bildschirmhöhe.
     root.classList.add('view--fit');
     stage.replaceChildren(
-      el('div.gx.gx--poker', el('div.poker-fit', felt), bottomBar, el('div.gx__bar.poker-actionbar', controls)),
+      el('div.gx.gx--poker', el('div.poker-fit', felt), bottomBar, el('div.gx__bar.poker-actionbar', say.barNode, controls)),
       el('details.poker-log-wrap', { open: false }, el('summary', '📜 Spielverlauf'), logEl),
       el('details.paytable', el('summary', '📋 Handränge'), el('ol.rules-list.hand-ranks',
         ['Royal Flush – A K D B 10 einer Farbe', 'Straight Flush – fünf in Folge, eine Farbe', 'Vierling – vier gleiche', 'Full House – Drilling + Paar', 'Flush – fünf einer Farbe', 'Straße – fünf in Folge', 'Drilling – drei gleiche', 'Zwei Paare', 'Ein Paar', 'Höchste Karte'].map((t) => el('li', t)))));
@@ -154,13 +161,13 @@ export function mount(root) {
       n.querySelector('.pseat__name').textContent = s.human ? `${s.name} (du)` : s.name;
       n.querySelector('.pseat__stack').replaceChildren(chipIcon(), fmt(s.stack));
       const act = n.querySelector('.pseat__action');
-      act.textContent = s.lastAction || '';
-      act.className = `pseat__action${s.lastAction ? ' is-on' : ''} act--${(s.lastAction || '').toLowerCase().replace(/[^a-z]/g, '')}`;
+      act.textContent = actionBadge(s.lastAction, s.bet);
+      act.className = `pseat__action${s.lastAction ? ' is-on' : ''} act--${actKind(s.lastAction)}`;
       const betBox = n.querySelector('.pseat__bet');
       if (s.bet > 0) betBox.replaceChildren(chipToken(s.bet, { small: true }), el('span', fmt(s.bet)));
       else betBox.replaceChildren();
       betBox.classList.toggle('is-on', s.bet > 0);
-      n.querySelector('.dealer-btn').classList.toggle('is-on', g.dealer === i && handRunning);
+      paintRoles(n.querySelector('.pseat__roles'), handRunning ? rolesOf(i, g.dealer, g.sbIdx, g.bbIdx) : []);
       if (opts.clearHands) n.querySelector('.pseat__hand').textContent = '';
     });
     potEl.querySelector('b').textContent = fmt(g.pot());
@@ -215,15 +222,9 @@ export function mount(root) {
       strengthEl.textContent = me.folded && handRunning ? 'Du hast gepasst – die anderen spielen die Hand zu Ende.' : '';
       return;
     }
-    const opp = g.seats.filter((s, i) => i !== 0 && !s.folded).length;
     const name = g.board.length ? evaluate([...me.cards, ...g.board]).name : describeHole(me.cards);
-    const eq = equity(me.cards, g.board, opp, 500);
-    const pct = Math.round(eq * 100);
-    const tone = eq > 0.6 ? 'good' : eq > 0.35 ? 'mid' : 'low';
-    strengthEl.className = `hand-strength is-on tone-${tone}`;
-    strengthEl.replaceChildren(
-      el('span', 'Deine Hand: '), el('b', name),
-      el('span.hand-strength__eq', `Gewinnchance ≈ ${pct} %`, el('i.meter', el('i', { style: { width: `${pct}%` } }))));
+    strengthEl.className = 'hand-strength is-on';
+    strengthEl.replaceChildren(el('span', 'Deine Hand: '), el('b', name));
   }
 
   // ---------------------------------------------------------------- Ablauf
@@ -252,7 +253,9 @@ export function mount(root) {
     st.setTable(me.stack);
     renderSeats({ clearHands: true });
     sfx.chips();
-    await sleep(dealHoleCards());
+    const nm = (i) => (i === 0 ? 'Du' : g.seats[i].name);
+    say.say('', `Hand #${g.handNo}`, `${nm(g.dealer)} ${g.dealer === 0 ? 'bist' : 'ist'} Dealer · ${nm(g.sbIdx)} ${g.sbIdx === 0 ? 'zahlst' : 'zahlt'} Small Blind ${fmt(g.sb)} · ${nm(g.bbIdx)} ${g.bbIdx === 0 ? 'zahlst' : 'zahlt'} Big Blind ${fmt(g.bb)} (Pflichteinsätze)`, 'hand');
+    await sleep(dealHoleCards() + (fast ? 0 : 1400));
     showStrength();
 
     let lastStreet = g.street;
@@ -264,33 +267,40 @@ export function mount(root) {
         let d;
         if (s.human) {
           showStrength();
+          const L = g.legal(0);
+          say.say('', 'Du bist dran', L.check ? 'Niemand hat gesetzt: Check = schieben, Bet = setzen, Fold = aussteigen' : `Mitgehen (Call) kostet ${fmt(L.callAmount)} Chips · Raise = erhöhen · Fold = aussteigen`, 'you');
           d = await humanTurn();
           if (!alive || !g) return;
         } else {
           const quick = fast || me.folded || me.allIn;
           seatEls[i].classList.add('is-thinking');
-          await sleep(quick ? 250 + randInt(250) : 600 + randInt(700));
+          if (!quick) say.say(s.name, 'überlegt …', '', 'think');
+          await sleep(quick ? 250 + randInt(250) : 1100 + randInt(900));
           if (!alive || !g) return;
           seatEls[i].classList.remove('is-thinking');
           d = botDecide(g, i);
         }
         const before = s.bet;
+        const toCall = g.currentBet;
         g.act(i, d.type, d.amount);
         actionSound(s.lastAction);
         log(`${s.name}: ${s.lastAction}${s.bet > before && s.lastAction !== 'Check' ? ` (${fmt(s.bet)})` : ''}`);
+        say.say(s.human ? 'Du' : s.name, actionBadge(s.lastAction, s.bet), actionHint(s.lastAction, { bet: s.bet, sb: g.sb, bb: g.bb, toCall }), actKind(s.lastAction));
         if (s.human) st.setTable(s.stack);
         renderSeats();
+        if (!(fast || me.folded || me.allIn) && !s.human) await sleep(500);
       } else if (g.phase === 'street-end') {
-        await sleep(fast ? 250 : 550);
+        await sleep(fast ? 250 : 1000);
         collectBets();
-        await sleep(fast ? 200 : 400);
+        await sleep(fast ? 200 : 600);
         g.nextStreet();
         if (g.street !== lastStreet && g.street !== 'showdown') {
           lastStreet = g.street;
           const shown = g.street === 'flop' ? g.board.slice(0, 3) : g.board.slice(-1);
           log(`${STREET_NAMES[g.street]}: ${shown.map(cardText).join(' ')}`, 'street');
           renderSeats();
-          await sleep(renderBoard() + (fast ? 200 : 450));
+          say.say('', STREET_NAMES[g.street], STREET_HINT[g.street] || '', 'street');
+          await sleep(renderBoard() + (fast ? 200 : 1400));
           showStrength();
         }
       }
@@ -365,7 +375,8 @@ export function mount(root) {
       }
       sfx.flip();
       log(`Showdown: ${res.shown.map((i) => `${g.seats[i].name} ${g.seats[i].cards.map(cardText).join(' ')} (${res.evals[i].name})`).join(' · ')}`, 'street');
-      await sleep(fast ? 400 : 900);
+      say.say('', 'Showdown', 'Alle zeigen ihre Karten – die beste Hand aus 5 Karten gewinnt', 'street');
+      await sleep(fast ? 400 : 1800);
     }
     // Gewinner
     const lines = [];
@@ -381,6 +392,7 @@ export function mount(root) {
       else lines.push(`${names[0]} gewinnt ${res.pots.length > 1 ? `den ${potName} ` : ''}${fmt(p.amount)}${hand}${!res.showdown ? ' – alle anderen haben gepasst' : ''}.`);
     });
     lines.forEach((l) => log(l, 'win'));
+    if (lines.length) say.say('', lines.filter((l) => !l.includes('zurück'))[0] || lines[0], '', 'win');
     const winners = Object.keys(res.winnings).map(Number);
     winners.forEach((w) => {
       seatEls[w].classList.add('is-winner');
@@ -422,7 +434,7 @@ export function mount(root) {
     const nextBtn = el('button.btn.btn--gold.btn--lg', { type: 'button', onclick: () => { clearTimeout(nextTimer); playHand(); } }, 'Nächste Hand ▸');
     controls.replaceChildren(resultEl, el('div.btn-row', nextBtn));
     if (me.stack === 0) { showBusted(resultEl); return; }
-    let left = fast ? 3 : 6;
+    let left = fast ? 4 : 10;
     const tick = () => {
       if (!alive || !g) return;
       nextBtn.replaceChildren(`Nächste Hand in ${left} ▸`);

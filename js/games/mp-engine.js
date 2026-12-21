@@ -3,9 +3,9 @@
 // (zwischen den ENGINE-Markierungen, übertragen mit server/sync-engine.py) und wird hier getestet.
 // ==== ENGINE START ====
 const MP_TURN_MS = 30000;
-const MP_STREET_MS = 1100;
-const MP_RESULT_MS = 6000;
-const MP_SHOWDOWN_MS = 8500;
+const MP_STREET_MS = 2200;
+const MP_RESULT_MS = 9000;
+const MP_SHOWDOWN_MS = 12000;
 const MP_MISS_AWAY = 2;
 const MP_LOG_MAX = 40;
 const MP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];

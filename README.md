@@ -7,9 +7,9 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 
 | Spiel | Regeln | Auszahlungsquote |
 |---|---|---|
-| **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln). 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20 | 95,9–96,7 % (exakt berechnet, inkl. Freispiele) |
+| **Slots** (7 Automaten) | Friends Fortune (Klassik, Multiplikator-Freispiele), Piratenschatz (Spezialsymbol breitet sich aus), Juwelen-Wege (243 Wege, Kronen-Wilds ×2/×3), Neon 777 (Retro, Münzen), Sternenstaub (Gewinne überall, Multiplikator-Sterne), Sheriff-Stern (Linien in beide Richtungen, wachsende Wilds), Perlen der Tiefsee (Mystery-Muscheln). 3 goldene Tokens = 10 Freispiele, Upgrade-Rad auf 20, dazu ein ausgelostes Glücksmuster (jeder Treffer multipliziert den ganzen Dreh: ×2, ×3, ×4 …) | 95,9–97,0 % (exakt berechnet, inkl. Freispiele und Glücksmuster) |
 | **Blackjack** | 6 Decks, Dealer zieht bis 16 / steht ab 17, Blackjack 3:2, Double, Split bis 4 Hände | ≈ 99,5 % mit guter Strategie |
-| **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner – oder live mit 2–6 Freunden (Server mischt und wertet aus), Side-Pots, Split-Pots | 100 % (keine Gebühr) |
+| **Poker** | Texas Hold’em No-Limit gegen bis zu 5 Computer-Gegner – oder live mit 2–6 Freunden (Server mischt und wertet aus), Side-Pots, Split-Pots. Für Einsteiger: Schilder für Dealer/Small Blind/Big Blind und eine Ansage, die jeden Zug erklärt | 100 % (keine Gebühr) |
 | **Roulette** | Europäisch (0–36), Zahlen, Rot/Schwarz, Gerade/Ungerade, Dutzende, Kolonnen, Hälften | 97,3 % |
 | **Rubbellos** | 3 gleiche Symbole gewinnen, bis 100× | 90 % |
 | **Coin Flip** | Kopf oder Zahl, Gewinn verdoppelt | 100 % |
@@ -18,7 +18,8 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (1.000 pro Stunde, wenn du pleite bist),
 gemeinsame Rangliste, Freundschaftsanfragen (oder sofort per Freundes-Link), Tagesvergleich, Highlights und Slot-Duelle (10 Spins, keine Chip-Übertragung),
 Poker-Tische mit Freunden (Einladung mit Buy-in, 30 s Zug-Timer), freie Einsätze, Auto-Spin (10–100 oder bis Stopp),
-Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), Profil mit Statistik, 60 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
+Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), „So geht’s“-Erklärung für jedes Spiel,
+Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 60 Abzeichen, Soundeffekte (stummschaltbar) und ein Link,
 mit dem du deinen Stand auf ein anderes Gerät mitnimmst.
 
 Alle Zufallsergebnisse kommen aus `crypto.getRandomValues` (ohne Verzerrung), Karten werden per Fisher-Yates gemischt.

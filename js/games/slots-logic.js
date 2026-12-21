@@ -3,7 +3,7 @@
 // testbar und exakt nachrechenbar (exactStats zählt jede Walzenstellung durch).
 
 import { randInt } from '../rng.js';
-import { MACHINES, MAX_FREE_SPINS, UPGRADE_SEGMENTS } from './slot-machines.js';
+import { MACHINES, MAX_FREE_SPINS, UPGRADE_SEGMENTS, LINES_10 } from './slot-machines.js';
 
 export * from './slot-machines.js';
 
@@ -333,6 +333,32 @@ function scoreCore(m, grid, mode, out) {
   return out;
 }
 
+// ---------------------------------------------------------------- Glücksmuster (Freispiele)
+
+/** Mögliche Glücksmuster: die Gewinnlinien des Automaten (Automaten ohne Linien nutzen die 10 Standardlinien). */
+export const patterns = (m) => m.lines || LINES_10;
+
+/**
+ * Wie viele gleiche Symbole liegen von links auf dem Muster? Wild zählt mit, Scatter und
+ * Sondersymbole (Münzen, Sterne) nie. Ab 3 gilt das Muster als getroffen, sonst 0.
+ */
+export function patternCount(m, grid, rows) {
+  let target = null;
+  let n = 0;
+  for (let r = 0; r < rows.length; r++) {
+    const s = grid[rows[r]][r];
+    if (m.wilds[s] === undefined) {
+      if (!m.pays[s] || (target !== null && s !== target)) break;
+      target = s;
+    }
+    n++;
+  }
+  return n >= 3 ? n : 0;
+}
+
+/** Multiplikator beim nächsten Treffer: erster Treffer ×2, dann ×3, ×4 … */
+export const luckyNext = (fs) => (fs && fs.hits ? fs.hits : 0) + 2;
+
 // ---------------------------------------------------------------- Auswertung mit Details
 
 /**
@@ -445,14 +471,22 @@ export function evaluate(m, raw, bet, mode = 'base', fs = null) {
     }
   }
 
-  const total = lineTotal + scatterPay + coinTotal + (expanded ? expanded.amount : 0);
+  const base = lineTotal + scatterPay + coinTotal + (expanded ? expanded.amount : 0);
+  // Glücksmuster: liegt es in den Freispielen, zählt der ganze Dreh mehrfach.
+  let lucky = null;
+  if (free && fs && fs.pattern !== null && fs.pattern !== undefined) {
+    const rows = patterns(m)[fs.pattern];
+    const n = rows ? patternCount(m, grid, rows) : 0;
+    if (n) lucky = { pattern: fs.pattern, count: n, mult: luckyNext(fs), base, cells: rows.slice(0, n).map((row, reel) => [row, reel]) };
+  }
+  const total = lucky ? base * lucky.mult : base;
   const jackpot = m.jackpot.some(([s, n]) => wins.some((w) => w.symbol === s && w.count >= n) || (expanded && expanded.symbol === s && expanded.count >= n));
   const ratio = total / bet;
   const tier = jackpot ? 'jackpot' : ratio >= 30 ? 'mega' : ratio >= 10 ? 'big' : total > 0 ? 'win' : 'none';
   const trigger = !free && sc >= 3 ? sc : 0;
   const retrigger = free && F.retrigger && sc >= 3 ? F.retrigger : 0;
   return {
-    wins, lineTotal, mult, multAdd, coins, coinTotal, expanded, total, tier, jackpot, trigger, retrigger, grid, wildReels, multCells, multTotal,
+    wins, lineTotal, mult, multAdd, coins, coinTotal, expanded, base, lucky, total, tier, jackpot, trigger, retrigger, grid, wildReels, multCells, multTotal,
     scatter: { count: sc, cells: scatterCells, amount: scatterPay },
   };
 }
@@ -478,6 +512,7 @@ export function startFeature(m, scatters, bet) {
   return {
     machine: m.id, bet, scatters, total: m.feature.spins, played: 0, mult: 1,
     special: null, won: 0, upgraded: false, upgradeDone: false, retriggers: 0,
+    pattern: null, hits: 0, best: 0,
   };
 }
 
@@ -497,6 +532,13 @@ export function pickSpecial(m, fs, rand = randInt) {
   return fs.special;
 }
 
+/** Glücksmuster für die Freispiele ziehen: eines der vorhandenen Muster, jedes gleich wahrscheinlich. */
+export function pickPattern(m, fs, rand = randInt) {
+  fs.pattern = rand(patterns(m).length);
+  fs.hits = 0;
+  return fs.pattern;
+}
+
 /** Einen Freispiel-Spin ausführen und den Zustand fortschreiben. */
 export function playFreeSpin(m, fs, rand = randInt) {
   const raw = spin(m, 'free', rand);
@@ -504,6 +546,8 @@ export function playFreeSpin(m, fs, rand = randInt) {
   const res = evaluate(m, grid, fs.bet, 'free', fs);
   fs.played++;
   if (m.feature.type === 'collect') fs.mult += res.multAdd;
+  if (res.lucky) fs.hits = (fs.hits || 0) + 1;
+  fs.best = Math.max(fs.best || 0, res.total);
   if (res.retrigger) {
     const before = fs.total;
     fs.total = Math.min(MAX_FREE_SPINS, fs.total + res.retrigger);
@@ -553,6 +597,39 @@ export function expectedSpins(start, q, add, cap = MAX_FREE_SPINS) {
   return e;
 }
 
+/**
+ * Wie expectedSpins, zusätzlich mit dem Glücksmuster: je Spin Chance h auf einen Treffer,
+ * rh = Chance auf Treffer und Nachschlag im selben Spin. → { EN, EQ } mit
+ * EN = erwartete Spins, EQ = Summe über alle Spins k von E[Treffer vor Spin k · Spin k wird gespielt].
+ */
+export function luckySpins(start, q, add, h, rh, cap = MAX_FREE_SPINS) {
+  let P = new Map();
+  let Q = new Map();
+  for (const [n, p] of start) { const a = Math.min(cap, n); P.set(a, (P.get(a) || 0) + p); Q.set(a, 0); }
+  const outs = [[q > 0 ? rh : 0, true, true], [q > 0 ? q - rh : 0, true, false], [q > 0 ? h - rh : h, false, true], [q > 0 ? 1 - q - h + rh : 1 - h, false, false]];
+  let EN = 0;
+  let EQ = 0;
+  for (let k = 1; k <= cap; k++) {
+    const nP = new Map();
+    const nQ = new Map();
+    for (const [a, p] of P) {
+      if (a < k) continue;
+      const qa = Q.get(a) || 0;
+      EN += p;
+      EQ += qa;
+      for (const [pr, re, hit] of outs) {
+        if (pr <= 0) continue;
+        const b = re ? Math.min(cap, a + add) : a;
+        nP.set(b, (nP.get(b) || 0) + p * pr);
+        nQ.set(b, (nQ.get(b) || 0) + qa * pr + (hit ? p * pr : 0));
+      }
+    }
+    P = nP;
+    Q = nQ;
+  }
+  return { EN, EQ };
+}
+
 function enumerate(m, mode, visit) {
   const S = strips(m, mode);
   const grid = Array.from({ length: m.rows }, () => new Array(m.reels));
@@ -591,13 +668,39 @@ export function exactStats(m) {
   let fw = 0; let fc = 0; let fwc = 0; let fre = 0;
   const fexp = {};
   if (F.type === 'expand') for (const s of m.specials) fexp[s] = 0;
+  // Glücksmuster: je Muster Trefferchance und gemeinsame Werte mit Gewinn, Scatter und Nachschlag.
+  const P = patterns(m);
+  const np = P.length;
+  const A = { h: new Float64Array(np), wh: new Float64Array(np), ch: new Float64Array(np), wch: new Float64Array(np), rh: new Float64Array(np), xh: new Float64Array(np) };
+  const visit = (g, wt) => {
+    scoreCore(m, g, 'free', out);
+    const { w, c } = out;
+    fw += wt * w;
+    fc += wt * c;
+    fwc += wt * w * c;
+    if (c >= 3) fre += wt;
+    let xs = 0;
+    if (F.type === 'expand') {
+      for (const s of m.specials) { const x = expandCore(m, g, s) / m.lines.length; fexp[s] += wt * x; xs += x; }
+      xs /= m.specials.length;
+    }
+    const ge = F.type === 'expandwild' ? expandWilds(m, g) : g;
+    for (let p = 0; p < np; p++) {
+      if (!patternCount(m, ge, P[p])) continue;
+      A.h[p] += wt;
+      A.wh[p] += wt * w;
+      A.ch[p] += wt * c;
+      A.wch[p] += wt * w * c;
+      if (c >= 3) A.rh[p] += wt;
+      A.xh[p] += wt * xs;
+    }
+  };
+  const myBuf = Array.from({ length: m.rows }, () => new Array(m.reels));
   const nFree = enumerate(m, 'free', (g) => {
-    scoreInto(m, g, 'free', out);
-    fw += out.w;
-    fc += out.c;
-    fwc += out.w * out.c;
-    if (out.c >= 3) fre++;
-    if (F.type === 'expand') for (const s of m.specials) fexp[s] += expandCore(m, g, s) / m.lines.length;
+    if (m.mystery && hasMystery(m, g)) {
+      const pool = m.mysteryPool.free;
+      for (const sym of pool) visit(revealWith(m, g, sym, myBuf), 1 / pool.length);
+    } else visit(g, 1);
   });
 
   const Ew = fw / nFree;
@@ -605,26 +708,44 @@ export function exactStats(m) {
   const Ewc = fwc / nFree;
   const q = fre / nFree;
   const Eexp = F.type === 'expand' ? m.specials.reduce((a, s) => a + fexp[s] / nFree, 0) / m.specials.length : 0;
+  const lucky = [];
+  for (let p = 0; p < np; p++) lucky.push({ h: A.h[p] / nFree, wh: A.wh[p] / nFree, ch: A.ch[p] / nFree, wch: A.wch[p] / nFree, rh: A.rh[p] / nFree, xh: A.xh[p] / nFree });
 
   const feature = {};
   let featureRtp = 0;
   let pTrigger = 0;
+  let plainRtp = 0;
   for (const [k, n] of Object.entries(trig)) {
     const p = n / nBase;
     const u = upgradeSegments(m, Number(k)) / UPGRADE_SEGMENTS;
     const N1 = F.spins;
     const N2 = Math.min(MAX_FREE_SPINS, F.spins * 2);
-    let ev;
+    let ev = 0;
+    let plain;
     if (F.type === 'collect') {
-      const EN = (1 - u) * N1 + u * N2;
-      const ET = (1 - u) * ((N1 * (N1 - 1)) / 2) + u * ((N2 * (N2 - 1)) / 2);
-      ev = EN * (Ew + Ewc) + Ew * Ec * ET;
+      if (F.retrigger) throw new Error('collect mit Nachschlag wird nicht berechnet');
+      const byN = (N, L) => {
+        const T1 = (N * (N - 1)) / 2;
+        const T2 = (N * (N - 1) * (N - 2)) / 3;
+        const a = Ew + Ewc;
+        const b = L.wh + L.wch;
+        return N * (a + b) + T1 * (Ec * Ew + Ec * L.wh + L.h * b + L.wh * L.ch) + T2 * L.wh * Ec * L.h;
+      };
+      for (const L of lucky) ev += ((1 - u) * byN(N1, L) + u * byN(N2, L)) / np;
+      const none = { h: 0, wh: 0, ch: 0, wch: 0 };
+      plain = (1 - u) * byN(N1, none) + u * byN(N2, none);
     } else {
-      const spins = expectedSpins([[N1, 1 - u], [N2, u]], F.retrigger ? q : 0, F.retrigger || 0);
-      ev = spins * (Ew + Eexp);
+      const start = [[N1, 1 - u], [N2, u]];
+      const qq = F.retrigger ? q : 0;
+      for (const L of lucky) {
+        const { EN, EQ } = luckySpins(start, qq, F.retrigger || 0, L.h, F.retrigger ? L.rh : 0);
+        ev += (EN * (Ew + Eexp + L.wh + L.xh) + (L.wh + L.xh) * EQ) / np;
+      }
+      plain = expectedSpins(start, qq, F.retrigger || 0) * (Ew + Eexp);
     }
     feature[k] = ev;
     featureRtp += p * ev;
+    plainRtp += p * plain;
     pTrigger += p;
   }
   return {
@@ -636,6 +757,7 @@ export function exactStats(m) {
     triggerEvery: pTrigger ? 1 / pTrigger : Infinity,
     featureValue: feature,
     freeSpin: { Ew, Ec, Ewc, q, Eexp },
+    lucky: { hit: lucky.reduce((x, L) => x + L.h, 0) / np, gain: featureRtp - plainRtp },
     combos: { base: nBase, free: nFree },
   };
 }

@@ -53,7 +53,7 @@ function mountHall(root) {
   root.append(
     gameHeader('Spielautomaten', `${MACHINE_ORDER.length} Automaten · Freispiele · Risiko`),
     el('div.mhall', cards),
-    el('p.mhall__hint', '3 Scatter-Symbole bringen überall 10 Freispiele – mit Glück dreht das Upgrade-Rad sie auf 20. Jeden Gewinn kannst du danach riskieren: Rot/Schwarz oder Risikoleiter.'));
+    el('p.mhall__hint', '3 Scatter-Symbole bringen überall 10 Freispiele – mit Glück dreht das Upgrade-Rad sie auf 20. Dazu wird ein Glücksmuster ausgelost: Jeder Treffer darauf multipliziert den ganzen Dreh, und der Multiplikator steigt von Treffer zu Treffer. Jeden Gewinn kannst du danach riskieren: Rot/Schwarz oder Risikoleiter.'));
 }
 
 // ---------------------------------------------------------------- Ein Automat
@@ -125,10 +125,16 @@ export function mountMachine(root, m, opts = {}) {
   const fsTotal = el('span', '0');
   const fsExtra = el('div.fs-banner__extra');
   const fsWon = el('b', '0');
+  const fsLucky = el('div.fs-banner__lucky');
   const fsBanner = el('div.fs-banner', { 'aria-live': 'polite' },
     el('div.fs-banner__count', el('small', 'FREISPIELE'), el('span', fsCount, ' / ', fsTotal)),
     fsExtra,
-    el('div.fs-banner__won', el('small', 'BONUS-GEWINN'), el('span', chipIcon(), fsWon)));
+    fsLucky,
+    el('div.fs-banner__won', el('small', 'GESAMTGEWINN'), el('span', chipIcon(), fsWon)));
+  // Großer Gesamtgewinn über den Walzen nach jedem Dreh mit Gewinn.
+  const winTotalNum = el('b', '0');
+  const winTotalLabel = el('small', 'GESAMTGEWINN');
+  const winTotal = el('div.win-total', { 'aria-hidden': 'true' }, winTotalLabel, el('span', chipIcon(), winTotalNum));
 
   const duelBar = duel ? el('div.duel-bar', { 'aria-live': 'polite' }) : null;
 
@@ -140,7 +146,7 @@ export function mountMachine(root, m, opts = {}) {
     fsBanner),
     el(`div.machine__window${noLines(m) ? '.machine__window--ways' : ''}`,
       noLines(m) ? null : tagCol('l'),
-      el('div.reels-wrap', reelBox, paylines, systemTag(m) ? el('div.ways-tag', systemTag(m)) : null),
+      el('div.reels-wrap', reelBox, paylines, systemTag(m) ? el('div.ways-tag', systemTag(m)) : null, winTotal),
       noLines(m) ? null : tagCol('r')),
     el('div.machine__display', el('div.lcd', el('small', 'GEWINN'), winNum), msg),
     duelBar,
@@ -183,6 +189,7 @@ export function mountMachine(root, m, opts = {}) {
       `${m.token.name} zählt überall (Scatter, Gewinn × Gesamteinsatz). Pro Walze kann höchstens eins liegen – 3 auf 3 Walzen bringen ${F.spins} Freispiele mit dem Einsatz, der sie ausgelöst hat.`,
       `Upgrade-Rad: Chance auf ${F.spins * 2} statt ${F.spins} Freispiele – ${segs}.`,
       `${F.name}: ${F.text}`,
+      `Glücksmuster: Zu Beginn der Freispiele wird eines der ${L.patterns(m).length} Muster ausgelost${noLines(m) ? ' (die Muster sind die 10 Standardlinien)' : ' (eine der Gewinnlinien)'}. Liegen darauf 3 gleiche Symbole von links (Wild zählt mit), zählt der ganze Dreh mehrfach: erster Treffer ×2, dann ×3, ×4 …`,
       m.specials ? `Mögliche Spezialsymbole: ${m.specials.map(symName).join(', ')} (jedes gleich wahrscheinlich).` : null,
       `Jeden Gewinn kannst du danach riskieren (Rot/Schwarz oder Risikoleiter, faire 50 %).`,
       `Auszahlungsquote exakt ${pct(m.rtp)} (inkl. Freispiele) – nachgerechnet über jede mögliche Walzenstellung. Freispiele im Schnitt alle ${Math.round(1 / L.triggerChance(m))} Spins.`,
@@ -226,7 +233,16 @@ export function mountMachine(root, m, opts = {}) {
     else if (F.type === 'expandwild') fsExtra.replaceChildren(el('small', 'WILDS WACHSEN'), inlineSym('wild'));
     else if (F.type === 'mysteryplus') fsExtra.replaceChildren(el('small', 'MYSTERY: NUR TOP-SYMBOLE'), inlineSym('mystery'));
     else fsExtra.replaceChildren(el('small', 'MÜNZEN · LINIEN ×2'), inlineSym('coin5'));
+    if (fs.pattern === null || fs.pattern === undefined) { fsLucky.replaceChildren(); return; }
+    fsLucky.replaceChildren(
+      el('small', 'GLÜCKSMUSTER'),
+      el('span.fs-lucky', patternMini(fs.pattern), el('b.fs-lucky__mult', `×${L.luckyNext(fs)}`)),
+      el('small.fs-lucky__hits', fs.hits ? `${fs.hits}× getroffen` : 'nächster Treffer'));
   }
+
+  // Mini-Raster eines Musters (wie in der Gewinntabelle).
+  const patternMini = (i, cls = '') => el(`div.line-mini.line-mini--lucky${cls}`, { style: { '--lc': '#ffd23f', '--reels': m.reels } },
+    el('div.line-mini__grid', [0, 1, 2].map((row) => L.patterns(m)[i].map((rr) => el(`i${rr === row ? '.on' : ''}`)))));
 
   const cell = (s) => el(s === m.scatter ? 'div.cell.is-token' : 'div.cell', { 'data-sym': s, html: symSvg(look(m, s)) });
 
@@ -239,8 +255,16 @@ export function mountMachine(root, m, opts = {}) {
   }
 
   // ---------- Linien zeigen
+  function luckyLine() {
+    if (!fs || fs.pattern === null || fs.pattern === undefined) return null;
+    const pl = document.createElementNS(NS, 'polyline');
+    pl.setAttribute('points', L.patterns(m)[fs.pattern].map((row, reel) => `${reel * 100 + 50},${row * 100 + 50}`).join(' '));
+    pl.setAttribute('class', 'payline payline--lucky');
+    return pl;
+  }
+
   function clearLines() {
-    paylines.replaceChildren();
+    paylines.replaceChildren(...[luckyLine()].filter(Boolean));
     reelBox.querySelectorAll('.cell.is-win').forEach((c) => c.classList.remove('is-win'));
     reelBox.classList.remove('has-win', 'is-token-hit');
   }
@@ -262,6 +286,17 @@ export function mountMachine(root, m, opts = {}) {
     }
     for (const w of wins) markCells(w.cells);
   }
+
+  // hold: bleibt stehen (Ende der Freispiele), sonst blendet er nach gut 2 s aus.
+  function showTotal(amount, label = 'GESAMTGEWINN', hold = false) {
+    winTotalLabel.textContent = label;
+    winTotalNum.textContent = fmt(amount);
+    winTotal.classList.remove('is-on', 'is-hold');
+    void winTotal.offsetWidth;
+    winTotal.classList.add('is-on');
+    winTotal.classList.toggle('is-hold', hold);
+  }
+  const hideTotal = () => winTotal.classList.remove('is-on', 'is-hold');
 
   const winText = (w) => (w.anywhere
     ? [`${w.count}× `, inlineSym(w.symbol), ` irgendwo = ${fmt(w.amount)}`]
@@ -358,8 +393,9 @@ export function mountMachine(root, m, opts = {}) {
     clearInterval(cycleTimer);
     clearLines();
     machine.classList.remove('is-winning', 'is-jackpot');
+    hideTotal();
     winNum.textContent = '0';
-    msg.textContent = !autoCtl.running ? 'Die Walzen drehen …' : autoCtl.left === Infinity ? 'Auto-Spin …' : `Auto-Spin … noch ${autoCtl.left - 1}`;
+    msg.textContent = '\u00a0';
     sfx.spinStart();
 
     const raw = L.spin(m);
@@ -410,7 +446,8 @@ export function mountMachine(root, m, opts = {}) {
       const parts = [];
       if (res.wins.length) parts.push(res.wins.length === 1 ? (noLines(m) ? '1 Gewinn' : '1 Gewinnlinie') : `${res.wins.length} ${noLines(m) ? 'Gewinne' : 'Gewinnlinien'}`);
       if (res.scatter.amount) parts.push(`${res.scatter.count}× ${res.scatter.count > 1 ? m.token.many : m.token.name}: ${fmt(res.scatter.amount)}`);
-      msg.textContent = `${parts.join(' · ')}!`;
+      msg.textContent = `${parts.join(' · ')} – Gesamtgewinn ${fmt(res.total)}!`;
+      showTotal(res.total);
       if (res.tier === 'big' || res.tier === 'mega' || res.tier === 'jackpot') {
         countUp(winNum, 0, res.total, 1500);
         await bigWin(res.tier, res.total);
@@ -455,6 +492,8 @@ export function mountMachine(root, m, opts = {}) {
     if (!alive) return;
     if (F.type === 'expand' && !fs.special) await specialDialog();
     if (!alive) return;
+    if (fs.pattern === null || fs.pattern === undefined) await patternDialog();
+    if (!alive) return;
     clearLines();
     paintFs();
     while (alive && L.featureLeft(fs) > 0) {
@@ -466,6 +505,7 @@ export function mountMachine(root, m, opts = {}) {
       st.setFeature(fs);
       spinning = true;
       clearInterval(cycleTimer);
+      hideTotal();
       clearLines();
       winNum.textContent = '0';
       msg.textContent = `Freispiel ${fs.played} von ${fs.total} …`;
@@ -564,6 +604,19 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
       showLines(m.lines.map((_, i) => i), false, []);
       res.expanded.reels.forEach((r) => markCells([0, 1, 2].map((row) => [row, r])));
     }
+    if (res.lucky) {
+      markCells(res.lucky.cells);
+      reelBox.classList.add('is-lucky');
+      floatText(cellEl(res.lucky.cells[1]), `GLÜCKSMUSTER ×${res.lucky.mult}!`, 'win');
+      sfx.bigWin();
+      confetti(90);
+      fsLucky.classList.remove('is-pop');
+      void fsLucky.offsetWidth;
+      fsLucky.classList.add('is-pop');
+      msg.textContent = `Glücksmuster getroffen! Dieser Dreh zählt ×${res.lucky.mult}.`;
+      await sleep(calm() ? 150 : 1100);
+      reelBox.classList.remove('is-lucky');
+    }
     if (res.total > 0) {
       machine.classList.add('is-winning');
       const parts = [];
@@ -571,7 +624,10 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
       if (res.coinTotal) parts.push(`Münzen: ${fmt(res.coinTotal)}`);
       if (res.scatter.amount) parts.push(`Scatter: ${fmt(res.scatter.amount)}`);
       if (res.expanded) parts.push(`${symName(res.expanded.symbol)} auf ${res.expanded.count} Walzen: ${fmt(res.expanded.amount)}`);
+      if (res.lucky) parts.push(`Glücksmuster: ${fmt(res.lucky.base)} × ${res.lucky.mult}`);
+      parts.push(`Gesamtgewinn ${fmt(res.total)}`);
       msg.textContent = parts.join(' · ');
+      showTotal(res.total, res.lucky ? `GESAMTGEWINN ×${res.lucky.mult}` : 'GESAMTGEWINN');
       if (res.total >= fs.bet * 30) {
         countUp(winNum, 0, res.total, 1500);
         await bigWin(res.jackpot ? 'jackpot' : 'mega', res.total);
@@ -604,7 +660,8 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
     paintAfford();
     clearLines();
     winNum.textContent = fmt(f.won);
-    msg.textContent = `Freispiele beendet: ${fmt(f.won)} Chips!`;
+    msg.textContent = `Freispiele beendet – Gesamtgewinn ${fmt(f.won)} Chips!`;
+    showTotal(f.won, 'GESAMTGEWINN FREISPIELE', true);
     const ratio = f.won / f.bet;
     if (ratio >= 10) await bigWin(ratio >= 30 ? 'mega' : 'big', f.won);
     if (!alive) return;
@@ -723,6 +780,45 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
     });
   }
 
+  function patternDialog() {
+    return new Promise((resolve) => {
+      const all = L.patterns(m);
+      const chosen = L.pickPattern(m, fs);
+      st.setFeature(fs);
+      const grid = el('div.lp__grid', all.map((_, i) => patternMini(i)));
+      const btn = el('button.btn.btn--gold.btn--xl', { type: 'button', disabled: true }, 'Freispiele starten');
+      const result = el('p.uw__result', { 'aria-live': 'polite' }, 'Das Glücksmuster wird ausgelost …');
+      const body = el('div.lp',
+        el('div.uw__title', 'GLÜCKSMUSTER'),
+        el('p.uw__lead', 'Eines dieser Muster wird dein Glücksmuster für alle Freispiele.'),
+        grid,
+        result,
+        el('ul.lp__rules',
+          el('li', 'Liegen auf dem Glücksmuster 3 gleiche Symbole von links (Wild zählt mit), zählt der ganze Dreh mehrfach.'),
+          el('li', 'Erster Treffer ×2, zweiter ×3, dritter ×4 – je öfter es trifft, desto höher der Multiplikator.')),
+        btn);
+      featureDlg = modal({ body, cls: 'modal--fs', dismissable: false, onClose: () => { featureDlg = null; resolve(); } });
+      btn.addEventListener('click', () => featureDlg?.close());
+      (async () => {
+        const nodes = [...grid.children];
+        const rounds = calm() ? 1 : 2 * all.length + chosen + 1;
+        for (let i = 0; i < rounds; i++) {
+          nodes.forEach((n, k) => n.classList.toggle('is-on', k === i % all.length));
+          sfx.tick();
+          await sleep(calm() ? 0 : 60 + i * 6);
+          if (!featureDlg) return;
+        }
+        nodes.forEach((n, k) => { n.classList.toggle('is-on', k === chosen); n.classList.toggle('is-off', k !== chosen); });
+        result.textContent = `Dein Glücksmuster steht fest – es leuchtet golden auf den Walzen.`;
+        result.classList.add('is-big');
+        sfx.bigWin();
+        paintFs();
+        btn.disabled = false;
+        btn.focus({ preventScroll: true });
+      })();
+    });
+  }
+
   function summaryDialog(f) {
     return new Promise((resolve) => {
       let chosen = false;
@@ -733,6 +829,8 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
       if (f.retriggers) stats.push(`${f.retriggers}× Nachschlag`);
       if (F.type === 'collect') stats.push(`Multiplikator bis ×${f.mult}`);
       if (F.type === 'expand' && f.special) stats.push(`Spezialsymbol ${symName(f.special)}`);
+      if (f.pattern !== null && f.pattern !== undefined) stats.push(f.hits ? `Glücksmuster ${f.hits}× getroffen (bis ×${f.hits + 1})` : 'Glücksmuster nicht getroffen');
+      if (f.best) stats.push(`Bester Dreh ${fmt(f.best)}`);
       const gambleBtn = (mode, label) => el('button.btn.btn--lg.btn--pink', {
         type: 'button',
         onclick: () => {
@@ -743,7 +841,9 @@ if (res.multCells && res.multCells.length && res.lineTotal) {
       }, label);
       const body = el('div.fs-sum',
         el('div.uw__title', 'FREISPIELE BEENDET'),
+        el('p.fs-sum__label', `Gesamtgewinn aus ${f.played} Freispielen`),
         el('div.fs-sum__win', chipIcon(), amt),
+        el('p.fs-sum__ratio', `= ${(f.won / f.bet).toLocaleString('de-DE', { maximumFractionDigits: 1 })}× dein Einsatz von ${fmt(f.bet)}`),
         el('p.fs-sum__stats', stats.join(' · ')),
         canGamble ? el('p.fs-sum__hint', 'Willst du den Gewinn riskieren? Rot/Schwarz oder die Risikoleiter – oder einfach nehmen.') : null,
         el('div.fs-sum__btns',
@@ -840,6 +940,7 @@ export function resolvePendingFeature() {
     if (f.upgraded) st.bump('fsUpgrades');
   }
   if (m.feature.type === 'expand' && !f.special) L.pickSpecial(m, f);
+  if (f.pattern === null || f.pattern === undefined) L.pickPattern(m, f);
   while (L.featureLeft(f) > 0) {
     const { res } = L.playFreeSpin(m, f);
     if (res.total) st.give(res.total);

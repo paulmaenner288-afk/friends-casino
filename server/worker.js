@@ -45,6 +45,8 @@ const ID_RE = /^[a-z0-9]{8,40}$/;
 const NAME_RE = /^[\p{L}\p{N} _.\-!?]+$/u;
 const COLOR_RE = /^#[0-9a-f]{6}$/i;
 const WORD_RE = /^[a-z]{2,12}$/;
+const ACH_RE = /^[a-z0-9]{2,20}$/;
+const COUNTER_RE = /^[a-zA-Z]{2,16}$/;
 const MAX_BODY = 64 * 1024;
 const MAX_CHIPS = 1e13;
 const MACHINES = ['fortune', 'pirates', 'gems', 'neon'];
@@ -195,7 +197,28 @@ function cleanInfo(info) {
     bonus: int(i.bonus),
     duelW: int(i.duelW),
     duelL: int(i.duelL),
+    avatar: matches(WORD_RE, i.avatar) ? i.avatar : null,
+    theme: matches(WORD_RE, i.theme) ? i.theme : null,
+    badge: matches(ACH_RE, i.badge) ? i.badge : null,
+    bio: cleanBio(i.bio),
+    achs: Array.isArray(i.achs) ? [...new Set(i.achs.filter((a) => matches(ACH_RE, a)))].slice(0, 120) : [],
+    c: cleanCounters(i.c),
+    wagered: int(i.wagered),
+    won: int(i.won),
+    since: int(i.since),
   };
+}
+
+function cleanBio(t) {
+  if (typeof t !== 'string') return '';
+  return [...t.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 60).join('');
+}
+
+function cleanCounters(c) {
+  const out = {};
+  if (!c || typeof c !== 'object' || Array.isArray(c)) return out;
+  for (const [k, v] of Object.entries(c).slice(0, 24)) if (COUNTER_RE.test(k)) out[k] = int(v);
+  return out;
 }
 
 function parseJson(text, fallback) {
@@ -443,9 +466,9 @@ async function legacyFriends(db, me, request) {
 
 // ==== ENGINE START ====
 const MP_TURN_MS = 30000;
-const MP_STREET_MS = 1100;
-const MP_RESULT_MS = 6000;
-const MP_SHOWDOWN_MS = 8500;
+const MP_STREET_MS = 2200;
+const MP_RESULT_MS = 9000;
+const MP_SHOWDOWN_MS = 12000;
 const MP_MISS_AWAY = 2;
 const MP_LOG_MAX = 40;
 const MP_RANKS = ['2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K', 'A'];

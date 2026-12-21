@@ -50,10 +50,12 @@ import * as lotto from './games/lotto.js';
 import * as bingo from './games/bingo.js';
 import * as friends from './views/friends.js';
 import * as admin from './views/admin.js';
+import * as player from './views/player.js';
+import { attachHowto } from './howto.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
-  freunde: friends, duell: { mount: friends.mountDuel }, admin, pokertisch: mpPoker,
+  freunde: friends, duell: { mount: friends.mountDuel }, admin, pokertisch: mpPoker, spieler: player,
 };
 // Neue Spiele: Pfad laut st.GAMES
 Object.assign(ROUTES, {
@@ -121,6 +123,8 @@ async function route() {
   try {
     const r = mod.mount(view, rest);
     current = typeof r === 'function' ? { unmount: r } : r || null;
+    // „So geht's“-Knopf im Spielkopf (beim ersten Besuch eines Spiels öffnet er sich einmal von selbst).
+    attachHowto(view, target, { auto: target !== 'pokertisch' && !st.feature() });
   } catch (e) {
     console.error(e);
     view.append(el('p.error', 'Da ist etwas schiefgelaufen. Bitte lade die Seite neu.'));

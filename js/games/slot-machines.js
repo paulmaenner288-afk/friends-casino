@@ -55,26 +55,36 @@ const without = (counts, sym) => { const c = { ...counts }; delete c[sym]; retur
 // Friends Fortune: Walze 1 und 5 mit nur einem Wild; in den Freispielen Klee nur auf Walze 2–4.
 const FORTUNE = { cherry: 7, lemon: 7, bell: 6, star: 5, diamond: 3, seven: 2, wild: 2, clover: 1 };
 const FORTUNE_EDGE = { ...FORTUNE, cherry: 8, wild: 1 };
+// Freispiele (mit Glücksmuster): ein Wild weniger auf Walze 2–4, eine Sieben weniger außen.
+const FORTUNE_FREE = { ...FORTUNE, wild: 1 };
+const FORTUNE_FREE_EDGE = { ...without(FORTUNE, 'clover'), seven: 1 };
 // Piratenschatz: Walze 4 und 5 mit nur einer Truhe.
 const PIRATES = { r10: 5, rj: 5, rq: 4, rk: 4, ra: 4, anchor: 3, compass: 3, skull: 2, chest: 2, map: 1 };
 const PIRATES_EDGE = { ...PIRATES, chest: 1, ra: 5 };
+const PIRATES_FREE = { ...PIRATES, chest: 1 };
 // Juwelen-Wege: Kronen nur auf Walze 2–4.
 const GEMS = { topaz: 6, amethyst: 6, emerald: 5, sapphire: 5, ruby: 4, goldbar: 3, diamond: 2, orb: 1 };
+const GEMS_FREE = { ...GEMS, topaz: 8, amethyst: 8 };
 // Neon 777: in den Freispielen Münzen; die ×5-Münze nur auf der mittleren Walze.
 // Sternenstaub: Überall-Gewinne; in den Freispielen Multiplikator-Sterne.
 const SPACE = { planet1: 6, planet2: 6, planet3: 5, ringplanet: 4, comet: 3, rocket: 2, ufo: 2, gplanet: 1 };
-const SPACE_FREE = { ...SPACE, sm2: 1 };
-const SPACE_FREE_MID = { ...SPACE, sm2: 1, sm3: 1, sm5: 1 };
-const SPACE_FREE_C = { ...SPACE, sm2: 1, sm10: 1 };
+// Freispiele (mit Glücksmuster): je ein Ufo und eine Rakete weniger; Walze 2 ohne ×3-Stern.
+const SPACE_FS = { ...SPACE, ufo: 1, rocket: 1 };
+const SPACE_FREE = { ...SPACE_FS, sm2: 1 };
+const SPACE_FREE_MID = { ...SPACE_FS, sm2: 1, sm3: 1, sm5: 1 };
+const SPACE_FREE_MID2 = { ...SPACE_FS, sm2: 2, sm5: 1 };
+const SPACE_FREE_C = { ...SPACE_FS, sm2: 1, sm10: 1 };
 // Sheriff-Stern: Wilds nur auf Walze 2–4, in den Freispielen öfter (und sie wachsen).
 const WEST = { r10: 5, rj: 5, rq: 5, rk: 4, ra: 4, cactus: 3, hat: 3, horseshoe: 2, nugget: 2, badge: 1 };
 const WEST_MID = { ...WEST, wild: 2 };
-const WEST_FREE_MID = { ...WEST, wild: 2 };
+const WEST_FREE = { ...WEST, r10: 6 };
+const WEST_FREE_MID = { ...WEST_FREE, wild: 2 };
 // Perlen der Tiefsee: Mystery-Muscheln, in den Freispielen mehr davon.
 const OCEAN = { rj: 5, rq: 5, rk: 4, ra: 4, fish: 3, seahorse: 3, octopus: 2, pearl: 2, mystery: 3, trident: 1 };
 const OCEAN_MID = { ...OCEAN, wild: 1 };
 const OCEAN_FREE = { ...OCEAN, mystery: 5 };
-const OCEAN_FREE_MID = { ...OCEAN, mystery: 5, wild: 1 };
+// Freispiele (mit Glücksmuster): Wilds kommen nur noch aus den Mystery-Muscheln.
+const OCEAN_FREE_MID = { ...OCEAN, mystery: 5 };
 const NEON_FREE = { cherry: 9, lemon: 9, bell: 7, bar: 5, seven: 3, star: 1, coin1: 2, coin2: 1 };
 const NEON_FREE_MID = { cherry: 9, lemon: 9, bell: 7, bar: 5, seven: 3, star: 1, coin1: 2, coin5: 1 };
 
@@ -109,10 +119,10 @@ export const MACHINES = {
     },
     scatterPays: { 3: 2, 4: 10, 5: 50 },
     base: [FORTUNE_EDGE, FORTUNE, FORTUNE, FORTUNE, FORTUNE_EDGE],
-    free: [without(FORTUNE, 'clover'), FORTUNE, FORTUNE, FORTUNE, without(FORTUNE, 'clover')],
+    free: [FORTUNE_FREE_EDGE, FORTUNE_FREE, FORTUNE_FREE, FORTUNE_FREE, FORTUNE_FREE_EDGE],
     jackpot: [['seven', 5], ['wild', 5]],
     seed: 7919,
-    rtp: 0.96510,
+    rtp: 0.95922,
   },
 
   pirates: {
@@ -148,12 +158,12 @@ export const MACHINES = {
     },
     scatterPays: { 3: 2, 4: 15, 5: 150 },
     base: [PIRATES, PIRATES, PIRATES, PIRATES_EDGE, PIRATES_EDGE],
-    free: [PIRATES, PIRATES, PIRATES, PIRATES_EDGE, PIRATES_EDGE],
+    free: [PIRATES_FREE, PIRATES_FREE, PIRATES_FREE, PIRATES_EDGE, PIRATES_EDGE],
     expandMin: 3,
     specials: ['r10', 'rj', 'rq', 'rk', 'ra', 'anchor', 'compass', 'skull', 'chest'],
     jackpot: [['chest', 5]],
     seed: 104729,
-    rtp: 0.96079,
+    rtp: 0.96048,
   },
 
   gems: {
@@ -189,10 +199,10 @@ export const MACHINES = {
     },
     scatterPays: { 3: 2, 4: 10, 5: 50 },
     base: [GEMS, { ...GEMS, crown: 2 }, { ...GEMS, crown: 2 }, { ...GEMS, crown: 2 }, GEMS],
-    free: [GEMS, { ...GEMS, crown2: 1, crown3: 1 }, { ...GEMS, crown2: 1, crown3: 1 }, { ...GEMS, crown2: 1, crown3: 1 }, GEMS],
+    free: [GEMS_FREE, { ...GEMS_FREE, crown2: 1, crown3: 1 }, { ...GEMS_FREE, crown2: 1, crown3: 1 }, { ...GEMS_FREE, crown2: 1, crown3: 1 }, GEMS_FREE],
     jackpot: [['diamond', 5]],
     seed: 15485863,
-    rtp: 0.95861,
+    rtp: 0.96404,
   },
 
   neon: {
@@ -225,11 +235,11 @@ export const MACHINES = {
       seven: { 3: 150 },
     },
     scatterPays: { 3: 2 },
-    base: same(3, { cherry: 5, lemon: 4, bell: 3, bar: 2, seven: 1, star: 1 }),
+    base: same(3, { cherry: 5, lemon: 5, bell: 4, bar: 2, seven: 1, star: 1 }),
     free: [NEON_FREE, NEON_FREE_MID, NEON_FREE],
     jackpot: [['seven', 3]],
     seed: 32452843,
-    rtp: 0.96653,
+    rtp: 0.96230,
   },
   space: {
     id: 'space',
@@ -265,10 +275,10 @@ export const MACHINES = {
     },
     scatterPays: { 3: 2, 4: 10, 5: 50 },
     base: same(5, SPACE),
-    free: [SPACE_FREE, SPACE_FREE_MID, SPACE_FREE_C, SPACE_FREE_MID, SPACE_FREE],
+    free: [SPACE_FREE, SPACE_FREE_MID2, SPACE_FREE_C, SPACE_FREE_MID, SPACE_FREE],
     jackpot: [['ufo', 10]],
     seed: 49979687,
-    rtp: 0.96536,
+    rtp: 0.96979,
   },
 
   west: {
@@ -306,10 +316,10 @@ export const MACHINES = {
     },
     scatterPays: { 3: 2, 4: 10, 5: 50 },
     base: [WEST, WEST_MID, WEST_MID, WEST_MID, WEST],
-    free: [WEST, WEST_FREE_MID, WEST_FREE_MID, WEST_FREE_MID, WEST],
+    free: [WEST_FREE, WEST_FREE_MID, { ...WEST_FREE, wild: 1 }, WEST_FREE_MID, WEST_FREE],
     jackpot: [['nugget', 5]],
     seed: 86028121,
-    rtp: 0.96302,
+    rtp: 0.96348,
   },
 
   ocean: {
@@ -353,7 +363,7 @@ export const MACHINES = {
     free: [OCEAN_FREE, OCEAN_FREE_MID, OCEAN_FREE_MID, OCEAN_FREE_MID, OCEAN_FREE],
     jackpot: [['pearl', 5]],
     seed: 67867967,
-    rtp: 0.96462,
+    rtp: 0.96252,
   },
 };
 

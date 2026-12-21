@@ -9,7 +9,8 @@ import { cardEl, flipCard } from '../cards.js';
 import { gameHeader, chipIcon, chipToken, modal, go, askAmount } from '../ui.js';
 import { toast, confetti, floatText } from '../fx.js';
 import { fetchPokerTables, createPokerTable, fetchPokerTable, pokerCommand, fetchFriends } from '../sync.js';
-import { evaluate, describeHole, equity } from './poker-logic.js';
+import { evaluate, describeHole } from './poker-logic.js';
+import { rolesOf, paintRoles, actionBadge, actionHint, callout, actKind } from './poker-help.js';
 
 const POSITIONS = { 2: [0, 3], 3: [0, 2, 4], 4: [0, 1, 3, 5], 5: [0, 1, 2, 4, 5], 6: [0, 1, 2, 3, 4, 5] };
 const STREET = { preflop: 'Preflop', flop: 'Flop', turn: 'Turn', river: 'River', showdown: 'Showdown' };
@@ -135,7 +136,7 @@ export function mount(root, rest = []) {
   const stage = el('div.poker-stage');
   root.append(head, stage);
 
-  let felt; let boardEl; let potEl; let streetEl; let blindsEl; let banner; let seatEls = []; let controls; let strengthEl; let logEl; let timerEl;
+  let felt; let boardEl; let potEl; let streetEl; let blindsEl; let banner; let seatEls = []; let controls; let strengthEl; let logEl; let timerEl; let say; let sayKey = null;
 
   function build() {
     const n = v.seats.length;
@@ -145,17 +146,18 @@ export function mount(root, rest = []) {
       el('div.pseat__plate',
         el('span.pseat__avatar', { style: { '--c': s.color } }, String(s.name || '?').slice(0, 1).toUpperCase()),
         el('div.pseat__info', el('b.pseat__name'), el('span.pseat__stack')),
-        el('div.pseat__timer', el('i'))),
+        el('div.pseat__timer', el('i')),
+        el('div.pseat__roles')),
       el('div.pseat__action'),
       el('div.pseat__hand'),
-      el('div.pseat__bet'),
-      el('div.dealer-btn', 'D')));
+      el('div.pseat__bet')));
     boardEl = el('div.board-cards', Array.from({ length: 5 }, () => el('div.board-slot')));
     potEl = el('div.pot', chipIcon(), el('span', 'Pot '), el('b', '0'));
     streetEl = el('div.street');
     blindsEl = el('div.blinds');
     banner = el('div.table-banner.table-banner--poker', { 'aria-live': 'polite' });
-    felt = el('div.felt.felt--poker', el('div.felt__rim'), el('div.poker-center', streetEl, boardEl, potEl, blindsEl), ...seatEls, banner);
+    say = callout();
+    felt = el('div.felt.felt--poker', el('div.felt__rim'), el('div.poker-center', say.node, streetEl, boardEl, potEl, blindsEl), ...seatEls, banner);
     strengthEl = el('div.hand-strength', { 'aria-live': 'polite' });
     timerEl = el('span.mp-clock');
     controls = el('div.poker-controls');
@@ -165,7 +167,7 @@ export function mount(root, rest = []) {
       strengthEl,
       timerEl);
     stage.replaceChildren(
-      el('div.gx.gx--poker.gx--mp', el('div.poker-fit', felt), bottomBar, el('div.gx__bar.poker-actionbar', controls)),
+      el('div.gx.gx--poker.gx--mp', el('div.poker-fit', felt), bottomBar, el('div.gx__bar.poker-actionbar', say.barNode, controls)),
       el('details.poker-log-wrap', el('summary', '📜 Spielverlauf'), logEl),
       el('details.paytable', el('summary', '📋 Regeln am Freundes-Tisch'), el('ul.rules-list',
         el('li', 'Der Server mischt fair, verteilt die Karten und wertet aus – du siehst nur deine eigenen Karten, die anderen erst beim Showdown.'),
@@ -200,13 +202,13 @@ export function mount(root, rest = []) {
       else stack.replaceChildren(chipIcon(), fmt(s.stack));
       const label = s.st === 'seated' && s.away ? 'setzt aus' : s.st === 'seated' && s.stack === 0 && !s.inHand ? 'pleite' : s.last || '';
       const act = n.querySelector('.pseat__action');
-      act.textContent = label;
-      act.className = `pseat__action${label ? ' is-on' : ''} act--${label.toLowerCase().replace(/[^a-z]/g, '')}`;
+      act.textContent = label === s.last ? actionBadge(label, s.bet) : label;
+      act.className = `pseat__action${label ? ' is-on' : ''} act--${actKind(label)}`;
       const betBox = n.querySelector('.pseat__bet');
       if (s.bet > 0) betBox.replaceChildren(chipToken(s.bet, { small: true }), el('span', fmt(s.bet)));
       else betBox.replaceChildren();
       betBox.classList.toggle('is-on', s.bet > 0);
-      n.querySelector('.dealer-btn').classList.toggle('is-on', !!h && v.dealer === i);
+      paintRoles(n.querySelector('.pseat__roles'), h ? rolesOf(i, v.dealer, h.sbIdx, h.bbIdx) : []);
     });
     potEl.querySelector('b').textContent = fmt(h ? (h.phase === 'done' ? 0 : h.pot) : 0);
     streetEl.textContent = h && h.phase !== 'done' ? STREET[h.street] || '' : '';
@@ -269,17 +271,9 @@ export function mount(root, rest = []) {
     const key = `${h.no}|${h.board.length}|${v.seats.filter((s) => s.inHand && !s.folded).length}|${h.phase === 'done'}`;
     if (strengthEl.dataset.key === key) return;
     strengthEl.dataset.key = key;
-    const opp = v.seats.filter((s, i) => i !== v.me && s.inHand && !s.folded).length;
     const name = board.length ? evaluate([...hole, ...board]).name : describeHole(hole);
-    if (h.phase === 'done') {
-      strengthEl.className = 'hand-strength is-on';
-      strengthEl.replaceChildren(el('span', 'Deine Hand: '), el('b', name));
-      return;
-    }
-    const pct = Math.round(equity(hole, board, opp, 400) * 100);
-    strengthEl.className = `hand-strength is-on tone-${pct > 60 ? 'good' : pct > 35 ? 'mid' : 'low'}`;
-    strengthEl.replaceChildren(el('span', 'Deine Hand: '), el('b', name),
-      el('span.hand-strength__eq', `Gewinnchance ≈ ${pct} %`, el('i.meter', el('i', { style: { width: `${pct}%` } }))));
+    strengthEl.className = 'hand-strength is-on';
+    strengthEl.replaceChildren(el('span', 'Deine Hand: '), el('b', name));
   }
 
   function paintTimer() {
@@ -309,6 +303,35 @@ export function mount(root, rest = []) {
       else if (/: (Call|Bet|Raise|All-in)/.test(last)) sfx.chips();
     }
     lastLogN = n || lastLogN;
+  }
+
+  // Ansage in der Tischmitte: der neueste Eintrag im Spielverlauf, für Einsteiger erklärt.
+  function paintCallout() {
+    if (!v.log.length) return;
+    const last = v.log[v.log.length - 1];
+    const key = `${last.n}|${v.log.length}|${last.x}`;
+    if (key === sayKey) return;
+    sayKey = key;
+    const h = v.hand;
+    const nm = (name) => (name === meSeat().name ? 'Du' : name);
+    const x = last.x;
+    let m;
+    if ((m = x.match(/^— Hand #(\d+) · Dealer: (.+?) · /)) && h) {
+      const n = (i) => nm(v.seats[i].name);
+      const verb = (i) => (i === v.me ? 'zahlst' : 'zahlt');
+      say.say('', `Hand #${m[1]}`, `${nm(m[2])} ${nm(m[2]) === 'Du' ? 'bist' : 'ist'} Dealer · ${n(h.sbIdx)} ${verb(h.sbIdx)} Small Blind ${fmt(v.sb)} · ${n(h.bbIdx)} ${verb(h.bbIdx)} Big Blind ${fmt(v.bb)} (Pflichteinsätze)`, 'hand');
+    } else if ((m = x.match(/^(.+): (Fold|Check|Call|Bet|Raise|All-in)(?: \(([\d.]+)\))?( · Zeit abgelaufen)?$/))) {
+      const bet = m[3] ? Number(m[3].replace(/\./g, '')) : 0;
+      say.say(nm(m[1]), actionBadge(m[2], bet), `${actionHint(m[2], { bet, sb: v.sb, bb: v.bb, toCall: 1 })}${m[4] ? ' (Zeit abgelaufen)' : ''}`, actKind(m[2]));
+    } else if ((m = x.match(/^(Flop|Turn|River): /))) {
+      say.say('', m[1], { Flop: 'Drei Gemeinschaftskarten liegen offen – jeder darf sie nutzen', Turn: 'Die vierte Gemeinschaftskarte – neue Setzrunde', River: 'Die fünfte und letzte Gemeinschaftskarte – letzte Setzrunde' }[m[1]], 'street');
+    } else if (/^Showdown: /.test(x)) {
+      say.say('', 'Showdown', 'Alle zeigen ihre Karten – die beste Hand aus 5 Karten gewinnt', 'street');
+    } else if (/gewinnt|teilen sich/.test(x)) {
+      say.say('', x, '', 'win');
+    } else {
+      say.say('', x, '', '');
+    }
   }
 
   // ---------- Steuerung
@@ -498,6 +521,7 @@ export function mount(root, rest = []) {
     paintControls();
     paintTimer();
     paintLog();
+    paintCallout();
   }
 
   async function poll() {

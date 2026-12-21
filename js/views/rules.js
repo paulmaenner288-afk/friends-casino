@@ -6,6 +6,7 @@ import { rtp as scratchRtp } from '../games/scratch-logic.js';
 import { GAMBLE_CAP } from '../games/gamble-logic.js';
 import { INFO } from '../games/catalog.js';
 import { GAMES, CATEGORIES, maxBet } from '../state.js';
+import { HOWTO, howtoBody } from '../howto.js';
 
 export function mount(root) {
   const fmtN = (n) => n.toLocaleString('de-DE');
@@ -17,7 +18,7 @@ export function mount(root) {
   const rows = [
     ...slotRows,
     ['🃏 Blackjack', '≈ 99,5 % (mit guter Strategie)', '6 Decks, Dealer zieht bis 16 und steht ab 17, Blackjack zahlt 3:2, Double Down auf zwei Karten, Split bis 4 Hände, geteilte Asse bekommen je eine Karte.'],
-    ['♠️ Poker', '100 % (keine Gebühr)', 'Texas Hold’em No-Limit gegen Computer-Gegner oder mit 2–6 Freunden. Gewinner nach offiziellen Handrängen, Side-Pots bei All-in, gleiche Hände teilen den Pot. Am Freundes-Tisch mischt und verteilt der Server, jeder sieht nur seine eigenen Karten; Blinds 1/100 des Buy-ins, 30 Sekunden pro Zug (danach automatisch Check oder Fold), Aufstehen zahlt den Stack sofort aus.'],
+    ['♠️ Poker', '100 % (keine Gebühr)', 'Texas Hold’em No-Limit gegen Computer-Gegner oder mit 2–6 Freunden. Gewinner nach offiziellen Handrängen, Side-Pots bei All-in, gleiche Hände teilen den Pot. Am Freundes-Tisch mischt und verteilt der Server, jeder sieht nur seine eigenen Karten; Blinds 1/100 des Buy-ins, 30 Sekunden pro Zug (danach automatisch Check oder Fold), Aufstehen zahlt den Stack sofort aus. Schilder zeigen Dealer, Small Blind und Big Blind, eine Ansage in der Tischmitte erklärt jeden Zug.'],
     ['🎡 Roulette', pct(36 / 37), 'Europäisch mit einer Null. Zahl 35:1, Dutzend/Kolonne 2:1, Rot/Schwarz, Gerade/Ungerade, 1–18/19–36 je 1:1. Bei Null verlieren Außenwetten.'],
     ['🎟️ Rubbellos', pct(scratchRtp()), '3 gleiche Symbole gewinnen. Der Ausgang steht beim Kauf fest, Rubbeln deckt nur auf.'],
     ['🪙 Coin Flip', '100 %', 'Echte 50:50-Chance, Gewinn verdoppelt den Einsatz.'],
@@ -30,6 +31,11 @@ export function mount(root) {
       el('h2', 'Wie wird gemischt?'),
       el('p', 'Alle Zufallsergebnisse kommen aus dem kryptografischen Zufallsgenerator deines Browsers (crypto.getRandomValues). Karten werden mit dem Fisher-Yates-Verfahren gemischt, Walzen, Kugel und Rad ziehen jedes Feld mit exakt der angegebenen Wahrscheinlichkeit. Die Animationen zeigen nur das Ergebnis – sie beeinflussen es nicht.')),
     el('section.panel',
+      el('h2', 'So funktionieren die Spiele'),
+      el('p.page-sub', 'Ziel, Ablauf und ein Beispiel – tippe ein Spiel an.'),
+      el('div.howto-list', Object.keys(CATEGORIES).flatMap((cat) => Object.entries(GAMES).filter(([k, g]) => g.cat === cat && HOWTO[k]).map(([k, g]) =>
+        el('details.howto-item', el('summary', `${g.icon} ${g.name}`, el('small', HOWTO[k].goal)), howtoBody(k)))))),
+    el('section.panel',
       el('h2', 'Auszahlungsquoten'),
       el('div.rules-table', rows.map(([g, q, d]) => el('div.rules-row', el('b', g), el('span.rules-q', q), el('p', d))))),
     el('section.panel',
@@ -38,6 +44,8 @@ export function mount(root) {
         el('li', '3 oder mehr Scatter-Symbole irgendwo auf den Walzen bringen 10 Freispiele mit dem Einsatz, der sie ausgelöst hat.'),
         el('li', 'Danach dreht das Upgrade-Rad: Bei 3 Scatter zeigen 2 von 8 Feldern 20 Freispiele, bei 4 Scatter 4 von 8, bei 5 Scatter alle.'),
         el('li', 'Jeder Automat hat eine eigene Freispiel-Funktion: wachsender Multiplikator, Spezialsymbol, Kronen-Multiplikatoren oder Münzen.'),
+        el('li', 'Glücksmuster: Zu Beginn der Freispiele wird eines der Muster des Automaten ausgelost (bei Wege- und Überall-Automaten eine der 10 Standardlinien). Liegen darauf 3 oder mehr gleiche Symbole von links – Wild zählt mit, Scatter nicht –, zählt der ganze Dreh mehrfach: erster Treffer ×2, zweiter ×3, dritter ×4 und so weiter. Die Quoten oben enthalten das Glücksmuster.'),
+        el('li', 'Nach jedem Gewinn-Dreh steht der Gesamtgewinn groß auf den Walzen; am Ende der Freispiele zeigt eine Übersicht den Gesamtgewinn aller Freispiele.'),
         el('li', 'Verlässt du den Automaten mitten in den Freispielen, werden die restlichen Spins mit denselben Chancen automatisch zu Ende gespielt.'))),
     el('section.panel',
       el('h2', 'Einsätze & Auto-Spiel'),

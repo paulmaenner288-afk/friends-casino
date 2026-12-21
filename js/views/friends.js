@@ -11,6 +11,7 @@ import { sfx } from '../audio.js';
 import { symSvg } from '../symbols.js';
 import { MACHINES, DUEL_MACHINES, BETS } from '../games/slot-machines.js';
 import { mountMachine } from '../games/slots.js';
+import { avatarEl, nameEl, bioEl, profileHref, THEMES, themeOf } from '../profile-ui.js';
 
 export const DUEL_SPINS = 10;
 const INVITE_KEY = 'friendsCasino.invite';
@@ -26,7 +27,7 @@ const NEWS = {
 const gameName = (g) => (MACHINES[g] ? MACHINES[g].name : st.GAMES[g] ? st.GAMES[g].name : '');
 const isToday = (ts) => ts > 0 && new Date(ts).toDateString() === new Date().toDateString();
 const signed = (n) => (n > 0 ? `+${fmt(n)}` : n < 0 ? `−${fmt(-n)}` : '±0');
-const avatar = (p, size = '') => el(`span.avatar${size}`, { style: { '--c': safeColor(p.info && p.info.color) } }, String(p.name || '?').slice(0, 1).toUpperCase());
+const avatar = (p, size = '') => avatarEl(p, size);
 
 /** Eigener Freundes-Link mit Einladungscode: Wer ihn öffnet, ist sofort mit dir befreundet. */
 export const friendLink = async () => `${location.origin}${location.pathname}#/freund/${st.player().id}.${await inviteCode()}`;
@@ -351,10 +352,11 @@ export function mount(root) {
     const fav = i.fav && st.GAMES[i.fav] ? `${st.GAMES[i.fav].icon} ${st.GAMES[i.fav].name}` : '–';
     const mach = i.machine && MACHINES[i.machine] ? MACHINES[i.machine].name : '–';
     const news = Array.isArray(i.news) ? i.news.slice(0, 3) : [];
-    return el('article.fcard', { style: { '--c': safeColor(i.color) } },
+    const th = THEMES[themeOf(p)];
+    return el(`article.fcard${i.theme ? '.fcard--themed' : ''}`, { style: { '--c': safeColor(i.color), '--ta': th.a, '--tb': th.b } },
       el('div.fcard__head',
-        avatar(p, '.avatar--md'),
-        el('div.fcard__who', el('b', p.name), el('small', `aktiv ${ago(p.updated || 0)}`)),
+        el('a.avatar-link', { href: profileHref(p.id), 'aria-label': `Profil von ${p.name}` }, avatar(p, '.avatar--md')),
+        el('div.fcard__who', el('a.fcard__name', { href: profileHref(p.id) }, nameEl(p)), bioEl(p, '.pbio--sm'), el('small', `aktiv ${ago(p.updated || 0)}`)),
         el('div.fcard__chips', chipIcon(), fmt(p.chips))),
       el(`div.fcard__today${t > 0 ? '.is-up' : t < 0 ? '.is-down' : ''}`, el('span', 'Heute'), el('b', signed(t))),
       el('dl.fcard__stats',
@@ -369,6 +371,7 @@ export function mount(root) {
       news.length ? el('ul.fnews', news.map(newsLine)) : el('p.fcard__quiet', 'Noch keine Highlights.'),
       el('div.fcard__actions',
         el('button.btn.btn--pink.btn--sm', { type: 'button', onclick: () => openDuelSetup(p) }, '⚔️ Duell'),
+        el('a.btn.btn--cyan.btn--sm', { href: profileHref(p.id) }, '👤 Profil'),
         el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: () => openCompare(p) }, '📊 Vergleich'),
         removeBtn(id, p.name)));
   }

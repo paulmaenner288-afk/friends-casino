@@ -10,6 +10,7 @@ import * as gm from '../js/games/gamble-logic.js';
 import { randInt } from '../js/rng.js';
 import { gameTests } from './games.js';
 import { mpTests } from './mp.js';
+import { v15Tests } from './v15.js';
 
 export function runTests(report) {
   let pass = 0;
@@ -306,6 +307,7 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
 
   gameTests(t, C);
   mpTests(t);
+  v15Tests(t);
 
   return { pass, fail };
 }

@@ -21,7 +21,7 @@ export const GAMES = {
   coinflip: { name: 'Coin Flip', icon: '🪙', path: 'coinflip', cat: 'quick', max: 1000000 },
   baccarat: { name: 'Baccarat', icon: '🎴', path: 'baccarat', cat: 'cards', max: 1000000 },
   videopoker: { name: 'Video-Poker', icon: '📺', path: 'videopoker', cat: 'cards', max: 100000 },
-  threecard: { name: 'Three Card Poker', icon: '🂠', path: 'threecard', cat: 'cards', max: 1000000 },
+  threecard: { name: 'Three Card Poker', icon: '♦️', path: 'threecard', cat: 'cards', max: 1000000 },
   caribbean: { name: 'Caribbean Stud', icon: '🏝️', path: 'caribbean', cat: 'cards', max: 1000000 },
   letitride: { name: 'Let It Ride', icon: '🎢', path: 'letitride', cat: 'cards', max: 300000 },
   paigow: { name: 'Pai Gow Poker', icon: '🀄', path: 'paigow', cat: 'cards', max: 1000000 },
@@ -31,7 +31,7 @@ export const GAMES = {
   reddog: { name: 'Red Dog', icon: '🐕', path: 'reddog', cat: 'cards', max: 1000000 },
   andarbahar: { name: 'Andar Bahar', icon: '🪷', path: 'andarbahar', cat: 'cards', max: 1000000 },
   craps: { name: 'Craps', icon: '🎲', path: 'craps', cat: 'table', max: 1000000 },
-  sicbo: { name: 'Sic Bo', icon: '🀫', path: 'sicbo', cat: 'table', max: 1000000 },
+  sicbo: { name: 'Sic Bo', icon: '🏮', path: 'sicbo', cat: 'table', max: 1000000 },
   chuckaluck: { name: 'Chuck-a-Luck', icon: '🎪', path: 'chuckaluck', cat: 'table', max: 1000000 },
   wheel: { name: 'Glücksrad', icon: '🎯', path: 'gluecksrad', cat: 'table', max: 1000000 },
   dice: { name: 'Dice', icon: '🎲', path: 'dice', cat: 'quick', max: 1000000 },
@@ -123,8 +123,36 @@ export function normalize(raw) {
   s.dailyCount ||= 0;
   s.lastRescue ||= 0;
   s.created ||= Date.now();
+  s.profile = cleanProfile(s.profile);
   return s;
 }
+
+// ---------------------------------------------------------------- Profil (Bild, Rahmen, Status, Abzeichen)
+
+const KEY_RE = /^[a-z]{2,12}$/;
+const ACH_RE = /^[a-z0-9]{2,20}$/;
+export const BIO_MAX = 60;
+/** Status-Text: ohne Steuerzeichen und spitze Klammern, höchstens 60 Zeichen. */
+export const cleanBio = (t) => (typeof t === 'string' ? [...t.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim()].slice(0, BIO_MAX).join('') : '');
+function cleanProfile(p) {
+  const o = p && typeof p === 'object' ? p : {};
+  return {
+    avatar: KEY_RE.test(o.avatar || '') ? o.avatar : null,
+    theme: KEY_RE.test(o.theme || '') ? o.theme : null,
+    badge: ACH_RE.test(o.badge || '') ? o.badge : null,
+    bio: cleanBio(o.bio),
+  };
+}
+export const profile = () => (S ? S.profile : cleanProfile(null));
+/** Profil ändern: { avatar, theme, badge, bio } (nur die genannten Felder). */
+export function setProfile(patch) {
+  S.profile = cleanProfile({ ...S.profile, ...patch });
+  save();
+  emit('name', S.name);
+}
+
+/** Zähler, die Freunde im Profil sehen (Poker, Blackjack, Jackpots …). */
+const PUBLIC_COUNTERS = ['pokerPots', 'foldWins', 'allinWins', 'monster', 'mpHands', 'mpPots', 'blackjacks', 'jackpots', 'bigWins', 'freeSpins'];
 
 export function load() {
   try {
@@ -491,6 +519,15 @@ export function summary() {
     bonus: S.stats.c.freeSpins,
     duelW: S.stats.c.duelsWon,
     duelL: S.stats.c.duelsLost,
+    avatar: S.profile.avatar,
+    theme: S.profile.theme,
+    badge: S.profile.badge && S.ach[S.profile.badge] ? S.profile.badge : null,
+    bio: S.profile.bio,
+    achs: Object.keys(S.ach).slice(0, 120),
+    c: Object.fromEntries(PUBLIC_COUNTERS.map((k) => [k, S.stats.c[k] || 0])),
+    wagered: S.stats.wagered,
+    won: S.stats.won,
+    since: S.created,
   };
 }
 

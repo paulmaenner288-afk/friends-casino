@@ -57,7 +57,7 @@ export function mpTests(t) {
   sp.seats.forEach((s) => { s.paid = s.stack; });
   mp.mpAdvance(sp, 1000, randInt);
   for (let k = 0; k < 6 && sp.hand.phase === 'betting'; k++) mp.mpCommand(sp, sp.hand.toAct, 'allin', 0, 1100 + k);
-  for (let k = 0; k < 6; k++) mp.mpAdvance(sp, 5000 + k * 2000, randInt);
+  for (let k = 0; k < 6; k++) mp.mpAdvance(sp, 5000 + k * 3000, randInt);
   const pots = sp.hand.results ? sp.hand.results.pots.map((p) => p.amount) : [];
   t('Freundes-Poker: Side-Pot (100 / 300 / 300 all-in → 300 + 400)', pots.join('+') === '300+400' && sp.hand.results.showdown, pots.join('+'));
   t('Freundes-Poker: Nach dem Side-Pot sind alle Chips verteilt', sp.seats.reduce((a, s) => a + s.stack, 0) === 700);

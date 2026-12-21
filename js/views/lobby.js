@@ -1,6 +1,7 @@
 // Lobby: Logo, Boni, große animierte Spielkacheln, Mini-Rangliste.
 
-import { el, fmt, countdown, esc, safeColor } from '../util.js';
+import { avatarEl, badgeEl, profileHref } from '../profile-ui.js';
+import { el, fmt, countdown } from '../util.js';
 import * as st from '../state.js';
 import { ACHIEVEMENTS } from '../achievements.js';
 import { fetchBoard } from '../sync.js';
@@ -21,7 +22,16 @@ const TILES = [
   { key: 'roulette', href: '#/roulette', title: 'Roulette', tag: 'Europäisch · 0–36', badge: 'ROT ODER SCHWARZ', art: rouletteArt },
   { key: 'scratch', href: '#/rubbellos', title: 'Rubbellos', tag: 'Rubbeln & bis zu 100× gewinnen', badge: 'SOFORT', art: scratchArt },
   { key: 'coinflip', href: '#/coinflip', title: 'Coin Flip', tag: 'Kopf oder Zahl – doppelt oder nichts', badge: '50:50', art: coinArt },
+  { key: 'plinko', href: '#/plinko', title: 'Plinko', tag: 'Kugel fällt durch die Stifte · bis ×1000', badge: 'BIS ×1000', art: plinkoArt },
 ];
+
+function plinkoArt() {
+  const rows = [2, 3, 4, 5];
+  return el('div.art.art-plinko',
+    el('div.art-plinko__pegs', rows.map((n) => el('div.art-plinko__row', Array.from({ length: n }, () => el('i'))))),
+    el('div.art-plinko__ball'),
+    el('div.art-plinko__slots', ['×29', '×4', '×0,3', '×0,3', '×4', '×29'].map((t, i) => el(`span.art-plinko__slot.s${Math.min(i, 5 - i)}`, t))));
+}
 
 function slotsArt() {
   const reel = (syms, d) => el('div.art-slots__reel', el('div.art-slots__strip', { style: { animationDuration: `${d}s` }, html: [...syms, ...syms].map((s) => symSvg(s, 'art-sym')).join('') }));
@@ -55,6 +65,15 @@ function scratchArt() {
     el('div.art-scratch__cells', ...['seven', 'seven', 'star', 'seven'].map((s) => el('div.art-scratch__cell', { html: symSvg(s, 'art-sym') }))),
     el('div.art-scratch__foil'),
     el('div.art-scratch__shine')));
+}
+
+function emojiArt(icon) {
+  return el('div.art.art-emoji', el('div.art-emoji__halo'), el('div.art-emoji__ring'), el('span.art-emoji__icon', { 'aria-hidden': 'true' }, icon));
+}
+
+function machineArt(m) {
+  const top = Object.keys(m.pays).slice(-2).reverse();
+  return el('div.art.art-machine', [top[1], m.token.sym, top[0]].map((s, i) => el(`span.art-machine__sym${i === 1 ? '.is-mid' : ''}`, { html: symSvg(s, 'art-sym') })));
 }
 
 function coinArt() {
@@ -112,29 +131,32 @@ export function mount(root) {
   }, 1000));
   const offStats = st.on('stats', paintBonus);
 
-  // ---------- Spiele: Kategorien, Suche, große Kacheln für die Klassiker, kompakte für alle anderen
-  const bigTile = (t, i) => el(`a.tile.tile--${t.key}`, { href: t.href, style: { animationDelay: `${i * 70}ms` }, onclick: () => sfx.click() },
+  // ---------- Spiele: Kategorien, Suche – jedes Spiel als große Kachel wie die Klassiker
+  const bigTile = (t, i) => el(`a.tile.tile--${t.key}${t.palette ? `.tile--p${t.palette}` : ''}`, { href: t.href, style: { animationDelay: `${Math.min(i, 12) * 50}ms` }, onclick: () => sfx.click() },
     el('span.tile__badge', t.badge),
     t.art(),
     el('div.tile__body',
-      el('h2.tile__title', t.title),
+      el(`h2.tile__title${[...t.title].length > 10 ? '.is-long' : ''}`, t.title),
       el('p.tile__tag', t.tag),
       el('span.tile__play', 'Spielen ▸')),
-    el('span.tile__rounds', `${fmt(S.stats.rounds[t.key] || 0)} Runden`));
-  const featured = TILES.map((t) => ({ ...t, cat: st.GAMES[t.key].cat }));
+    t.game ? el('span.tile__rounds', `${fmt(S.stats.rounds[t.game] || 0)} ${(S.stats.rounds[t.game] || 0) === 1 ? 'Runde' : 'Runden'}`) : null);
+  const featured = TILES.map((t) => ({ ...t, game: t.key, cat: st.GAMES[t.key].cat }));
+  const CAT_BADGE = { cards: 'KARTEN', table: 'TISCH', quick: 'SCHNELL', lottery: 'LOTTERIE', slots: 'AUTOMAT' };
+  let pal = 0;
   const minis = [
-    ...MACHINE_ORDER.map((id) => ({ key: `slot-${id}`, game: 'slots', cat: 'slots', icon: '🎰', name: MACHINES[id].name, tag: MACHINES[id].tag, href: `#/slots/${id}` })),
-    ...Object.entries(st.GAMES).filter(([k]) => INFO[k]).map(([k, g]) => ({ key: k, game: k, cat: g.cat, icon: g.icon, name: g.name, tag: INFO[k].tag, href: `#/${g.path}` })),
+    ...MACHINE_ORDER.map((id) => {
+      const m = MACHINES[id];
+      return { key: `slot-${id}`, cat: 'slots', title: m.name, tag: m.tag, href: `#/slots/${id}`, badge: 'AUTOMAT', palette: (pal++ % 10) + 1, art: () => machineArt(m) };
+    }),
+    ...Object.entries(st.GAMES).filter(([k]) => INFO[k] && !TILES.some((t) => t.key === k)).map(([k, g]) => ({
+      key: k, game: k, cat: g.cat, title: g.name, tag: INFO[k].tag, href: `#/${g.path}`, badge: CAT_BADGE[g.cat] || 'NEU', palette: (pal++ % 10) + 1, art: () => emojiArt(g.icon),
+    })),
   ];
-  const miniTile = (g, i) => el(`a.gtile.gtile--${g.cat}`, { href: g.href, style: { animationDelay: `${Math.min(i, 12) * 35}ms` }, onclick: () => sfx.click() },
-    el('span.gtile__icon', { 'aria-hidden': 'true' }, g.icon),
-    el('span.gtile__body', el('b.gtile__name', g.name), el('small.gtile__tag', g.tag)),
-    g.game === g.key ? el('span.gtile__rounds', fmt(S.stats.rounds[g.key] || 0)) : el('span.gtile__go', '▸'));
 
   let cat = localStorage.getItem(CAT_KEY) || 'all';
   if (cat !== 'all' && !st.CATEGORIES[cat]) cat = 'all';
   let query = '';
-  const countIn = (c) => featured.filter((t) => t.cat === c).length + minis.filter((g) => g.cat === c && g.game === g.key).length;
+  const countIn = (c) => featured.filter((t) => t.cat === c).length + minis.filter((g) => g.cat === c && g.game).length;
   const catBtns = {};
   const filterRow = el('div.lobby-filter__cats', { role: 'tablist', 'aria-label': 'Kategorien' },
     [['all', { name: 'Alle', icon: '✨' }], ...Object.entries(st.CATEGORIES)].map(([k, c]) => {
@@ -150,25 +172,25 @@ export function mount(root) {
     oninput: (e) => { query = norm(e.target.value.trim()); paintGames(); },
   });
   const filter = el('div.lobby-filter', filterRow, el('label.lobby-filter__find', el('span', { 'aria-hidden': 'true' }, '🔍'), search));
-  const bigBox = el('div.tiles');
   const listBox = el('div.lobby-list');
-  const games = el('section.lobby-games', { 'aria-label': 'Spiele' }, filter, bigBox, listBox);
+  const games = el('section.lobby-games', { 'aria-label': 'Spiele' }, filter, listBox);
+  const all = [...featured, ...minis];
   function paintGames() {
     Object.entries(catBtns).forEach(([k, b]) => { b.classList.toggle('is-on', k === cat); b.setAttribute('aria-selected', String(k === cat)); });
-    const hit = (g) => !query || norm(`${g.name || g.title} ${g.tag}`).includes(query);
+    const hit = (g) => !query || norm(`${g.title} ${g.tag}`).includes(query);
     const inCat = (g) => query || cat === 'all' || g.cat === cat;
-    const bigs = featured.filter((t) => inCat(t) && hit(t));
-    const rest = minis.filter((g) => inCat(g) && hit(g));
-    bigBox.replaceChildren(...bigs.map(bigTile));
-    bigBox.hidden = !bigs.length;
-    if (!bigs.length && !rest.length) { listBox.replaceChildren(el('p.lobby-empty', 'Kein Spiel gefunden – versuch es mit einem anderen Namen.')); return; }
-    const groups = cat === 'all' || query
-      ? Object.entries(st.CATEGORIES).map(([k, c]) => [c, rest.filter((g) => g.cat === k)]).filter(([, l]) => l.length)
-      : [[null, rest]];
+    const shown = all.filter((g) => inCat(g) && hit(g));
+    if (!shown.length) { listBox.replaceChildren(el('p.lobby-empty', 'Kein Spiel gefunden – versuch es mit einem anderen Namen.')); return; }
+    // Unter „Alle“ zuerst die sechs Klassiker, dann jede Kategorie für sich.
+    const groups = cat === 'all' && !query
+      ? [[null, featured], ...Object.entries(st.CATEGORIES).map(([k, c]) => [c, minis.filter((g) => g.cat === k)])]
+      : query
+        ? Object.entries(st.CATEGORIES).map(([k, c]) => [c, shown.filter((g) => g.cat === k)])
+        : [[null, shown]];
     let i = 0;
-    listBox.replaceChildren(...groups.map(([c, l]) => el('div.lobby-group',
+    listBox.replaceChildren(...groups.filter(([, l]) => l.length).map(([c, l]) => el('div.lobby-group',
       c ? el('h3.lobby-group__title', `${c.icon} ${c.name}`) : null,
-      el('div.gtiles', l.map((g) => miniTile(g, i++))))));
+      el('div.tiles', l.map((g) => bigTile(g, i++))))));
   }
   paintGames();
 
@@ -192,10 +214,10 @@ export function mount(root) {
     const myRank = merged.findIndex((p) => p.id === me.id) + 1;
     mini.replaceChildren(...top.map((p, i) => el(`li${p.id === me.id ? '.is-me' : ''}`,
       el('span.mini-board__rank', ['🥇', '🥈', '🥉'][i] || `${i + 1}.`),
-      el('span.avatar.avatar--sm', { style: { '--c': safeColor(p.info?.color) } }, esc(p.name).slice(0, 1).toUpperCase()),
-      el('span.mini-board__name', p.name),
+      avatarEl(p, '.avatar--sm'),
+      el('a.mini-board__name', { href: profileHref(p.id) }, p.name, badgeEl(p)),
       el('span.mini-board__chips', fmt(p.chips)))));
-    if (myRank > 5) mini.append(el('li.is-me', el('span.mini-board__rank', `${myRank}.`), el('span.avatar.avatar--sm', { style: { '--c': me.color } }, me.name[0].toUpperCase()), el('span.mini-board__name', me.name), el('span.mini-board__chips', fmt(st.total()))));
+    if (myRank > 5) mini.append(el('li.is-me', el('span.mini-board__rank', `${myRank}.`), avatarEl({ name: me.name, info: st.summary() }, '.avatar--sm'), el('a.mini-board__name', { href: profileHref(me.id) }, me.name), el('span.mini-board__chips', fmt(st.total()))));
   }).catch(() => {
     mini.replaceChildren(el('li.mini-board__loading', 'Rangliste gerade nicht erreichbar – dein Stand wird später übertragen.'));
   });

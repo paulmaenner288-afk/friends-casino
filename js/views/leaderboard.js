@@ -1,10 +1,11 @@
 // Gemeinsame Rangliste aller Freunde.
 
-import { el, fmt, fmtShort, ago, safeColor } from '../util.js';
+import { el, fmt, fmtShort, ago } from '../util.js';
 import * as st from '../state.js';
 import { fetchBoard, push, syncStatus, onSync } from '../sync.js';
 import { chipIcon } from '../ui.js';
 import { sendFriendRequest, socialState, refreshFriendships } from './friends.js';
+import { avatarEl, nameEl, bioEl, profileHref } from '../profile-ui.js';
 
 const STATUS_TEXT = {
   online: 'Live verbunden',
@@ -30,7 +31,7 @@ export function mount(root) {
     podium, list, note);
 
   let alive = true;
-  const avatar = (p, size = '') => el(`span.avatar${size}`, { style: { '--c': safeColor(p.info?.color) } }, String(p.name || '?').slice(0, 1).toUpperCase());
+  const avatar = (p, size = '') => el('a.avatar-link', { href: profileHref(p.id), 'aria-label': `Profil von ${p.name}` }, avatarEl(p, size));
   const sub = (p) => {
     const i = p.info || {};
     const parts = [];
@@ -63,7 +64,8 @@ export function mount(root) {
       return el(`div.podium__place.podium__place--${i + 1}${p.id === me.id ? '.is-me' : ''}`,
         i === 0 ? el('div.podium__crown', '👑') : null,
         avatar(p, '.avatar--lg'),
-        el('div.podium__name', p.name),
+        el('a.podium__name', { href: profileHref(p.id) }, nameEl(p, 'span')),
+        bioEl(p, '.pbio--sm'),
         friendBtn(p),
         el('div.podium__chips', chipIcon(), fmt(p.chips)),
         el('div.podium__block', el('span', String(i + 1))));
@@ -71,7 +73,7 @@ export function mount(root) {
     list.replaceChildren(...all.slice(3).map((p, k) => el(`li.board__row${p.id === me.id ? '.is-me' : ''}`,
       el('span.board__rank', `${k + 4}.`),
       avatar(p),
-      el('div.board__who', el('b', p.name, p.id === me.id ? el('em', ' (du)') : null, friendBtn(p)), el('small', sub(p) || 'Noch keine Runde gespielt')),
+      el('div.board__who', el('b', el('a.board__name', { href: profileHref(p.id) }, nameEl(p, 'span')), p.id === me.id ? el('em', ' (du)') : null, friendBtn(p)), bioEl(p, '.pbio--sm'), el('small', sub(p) || 'Noch keine Runde gespielt')),
       el('div.board__chips', chipIcon(), fmt(p.chips), el('small', p.id === me.id ? 'jetzt' : ago(p.updated || 0))))));
     const n = all.length;
     note.textContent = offline
