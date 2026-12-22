@@ -12,6 +12,12 @@ import * as tower from '../js/games/tower-logic.js';
 import * as chicken from '../js/games/chicken-logic.js';
 import * as keno from '../js/games/keno-logic.js';
 import { HOWTO } from '../js/howto-data.js';
+import * as penalty from '../js/games/penalty-logic.js';
+import * as safe from '../js/games/safe-logic.js';
+import * as wires from '../js/games/wires-logic.js';
+import * as diver from '../js/games/diver-logic.js';
+import * as fishing from '../js/games/fishing-logic.js';
+import * as balloon from '../js/games/balloon-logic.js';
 
 const run = (game, seq, c = {}, from = {}) => { const r = seq.map((d) => SK.applyStep(c, from, game, d)); return { c, from, r }; };
 
@@ -75,7 +81,7 @@ export function v180Tests(t) {
   t('Tour: jede Aufgabe gehört zu einem echten Spiel', T.TASKS.every((x) => st.GAMES[x.game] && x.goal >= 1 && x.goal <= 10 && x.text.length <= 60));
   {
     // Jede Aufgabe lässt sich allein mit Runden zum Einsatz 1 (kleinster möglicher Einsatz) schaffen.
-    const NOTES = { roucolor: 'color', roufields: 'fields', hilotips: 'tip', minegems: 'gem', minecash: 'cash', tower: 'floor', chicken: 'lane', keno: 'hit', lotto: 'hit' };
+    const NOTES = { roucolor: 'color', roufields: 'fields', hilotips: 'tip', minegems: 'gem', minecash: 'cash', tower: 'floor', chicken: 'lane', keno: 'hit', lotto: 'hit', penalty: 'goal', safe: 'door', balloon: 'pump', diver: 'find', wires: 'cut', fishing: 'fish' };
     t('Tour: jede Aufgabe ist mit Einsatz 1 erfüllbar', T.TASKS.every((x) => {
       const tour = { t: [x.id], p: [0], sw: false };
       let r = null;
@@ -93,6 +99,12 @@ export function v180Tests(t) {
       minegems: 3 / (24 / 25),
       tower: 3 / tower.safeChance('easy'),
       chicken: 4 / chicken.survive('easy'),
+      penalty: 3 / penalty.chance('easy'),
+      safe: 3 / safe.chance('easy'),
+      wires: 5 / wires.survive('easy', 1),
+      diver: 3 / diver.chance(0),
+      fishing: 3 / fishing.SPOTS.shore.fish.filter((f) => !f.junk).reduce((s, f) => s + f.w / fishing.total('shore'), 0),
+      balloon: 8 / balloon.survive(1),
       keno: 5 / (keno.MAX_PICKS * 10 / keno.NUMBERS),
       lotto: 2 / (36 / 49),
       sicbo: 1 / 0.486, roucolor: 37 / 18, bjwin: 1 / 0.42, flipwin: 4, limbo: 2 / (0.99 / 1.5), vppair: 1 / 0.45, slotwins: 2 / 0.22, stocks: 2,
@@ -187,7 +199,7 @@ function stateTests(t) {
     const a = TS.startTour();
     for (let i = 0; i < 5; i++) {
       const task = T.taskById(a.t[i]);
-      for (let k = 0; k < 10; k++) { st.round(task.game, 10, 20); ['color', 'fields', 'tip', 'gem', 'cash', 'floor', 'lane', 'hit'].forEach((w) => st.note(task.game, w)); }
+      for (let k = 0; k < 10; k++) { st.round(task.game, 10, 20); ['color', 'fields', 'tip', 'gem', 'cash', 'floor', 'lane', 'hit', 'goal', 'door', 'pump', 'find', 'cut', 'fish'].forEach((w) => st.note(task.game, w)); }
     }
     return a;
   };
@@ -219,7 +231,7 @@ function stateTests(t) {
   st.adopt(pack, S.id, S.token);
   st.load();
   const N = st.player();
-  t('Übertragung: Serien, Tour und Profil kommen mit', N.stats.c.diceStreak === 1 && JSON.stringify(N.tour) === JSON.stringify(pack.tour) && N.tours.n === 4 && JSON.stringify(N.tours.items) === JSON.stringify(pack.tours.items) && N.profile.title === 'pilz' && N.profile.coin === 'flamme');
+  t('Übertragung: Serien, Tour und Profil kommen mit', N.stats.c.diceStreak === 1 && JSON.stringify(N.tour) === JSON.stringify(pack.tour) && N.tours.n === 4 && T.itemsToMask(N.tours.items) === T.itemsToMask(pack.tours.items) && N.tours.items.length === pack.tours.items.length && N.profile.title === 'pilz' && N.profile.coin === 'flamme');
   const pub = st.summary().c;
   t('Öffentlich: Rekorde, Titel, Touren, Sammelstücke', pub.hiloTop === 6 && pub.title === 1 && pub.tours === 4 && pub.souv === T.itemsToMask(N.tours.items) && SK.publicTitle(pub) === 'Glückspilz');
   t('Öffentlich: passt durch den Server-Filter', Object.keys(pub).length <= 24 && Object.keys(pub).every((k) => /^[a-zA-Z]{2,16}$/.test(k)) && Object.values(pub).every(Number.isInteger), Object.keys(pub).length);

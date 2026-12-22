@@ -60,6 +60,12 @@ export const TASKS = [
   { id: 'keno', game: 'keno', goal: 5, text: 'Triff beim Keno zusammen 5 Zahlen', hint: 'Mit 10 Zahlen triffst du im Schnitt 2 bis 3 pro Runde.', count: note('hit') },
   { id: 'lotto', game: 'lotto', goal: 2, text: 'Sammle beim Lotto 2 Richtige', hint: 'Alle Ziehungen zählen zusammen.', count: note('hit') },
   { id: 'bingo', game: 'bingo', goal: 2, text: 'Spiele 2 Runden Bingo', count: plays },
+  { id: 'penalty', game: 'penalty', goal: 3, text: 'Schieß 3 Elfmeter-Tore', hint: 'Gegen Manni aus der Kreisliga triffst du am leichtesten.', count: note('goal') },
+  { id: 'safe', game: 'safe', goal: 3, text: 'Öffne 3 Tresortüren', hint: 'Am Sparschwein hast du die meisten Versuche.', count: note('door') },
+  { id: 'balloon', game: 'balloon', goal: 8, text: 'Pump den Ballon 8-mal auf', hint: 'Alle Pumpstöße zählen zusammen.', count: note('pump') },
+  { id: 'diver', game: 'diver', goal: 3, text: 'Hol 3 Schätze aus der Tiefe', hint: 'Alle Tauchgänge zählen zusammen.', count: note('find') },
+  { id: 'wires', game: 'wires', goal: 5, text: 'Schneide 5 harmlose Drähte durch', hint: 'Mit einem heißen Draht geht es leichter.', count: note('cut') },
+  { id: 'fishing', game: 'fishing', goal: 3, text: 'Angel 3 Tiere aus dem Wasser', hint: 'Am Ufer beißt am meisten an.', count: note('fish') },
 ];
 const BY_ID = new Map(TASKS.map((t) => [t.id, t]));
 export const taskById = (id) => BY_ID.get(id) || null;

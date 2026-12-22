@@ -12,6 +12,7 @@ import { symSvg } from '../symbols.js';
 import { MACHINES, DUEL_MACHINES, BETS } from '../games/slot-machines.js';
 import { mountMachine } from '../games/slots.js';
 import { avatarEl, nameEl, bioEl, profileHref, THEMES, themeOf } from '../profile-ui.js';
+import { casinoOf } from '../casino/scene.js';
 
 export const DUEL_SPINS = 10;
 const INVITE_KEY = 'friendsCasino.invite';
@@ -217,7 +218,7 @@ export function mount(root) {
       el('button.btn.btn--cyan', { type: 'button', onclick: shareLink }, '🔗 Freundes-Link teilen')));
 
   const reqPanel = el('section.panel.freqs');
-  const duelPanel = el('section.panel.fduels');
+  const duelPanel = el('section.panel.fduels', { dataset: { part: 'duelle' } });
   const todayPanel = el('section.panel.ftoday');
   const grid = el('div.fgrid');
   root.append(head, el('div.friends', el('div.friends__side', reqPanel, addPanel, duelPanel), el('div.friends__main', todayPanel, grid)));
@@ -367,11 +368,14 @@ export function mount(root) {
         stat('Lieblingsspiel', fav),
         stat('Automat', mach),
         stat('Duelle', `${i.duelW || 0} : ${i.duelL || 0}`),
-        stat('Abzeichen', `🎖️ ${i.ach || 0}`)),
+        stat('Abzeichen', `🎖️ ${i.ach || 0}`),
+        i.c && i.c.casino ? stat('Casino', casinoOf(p) ? casinoOf(p).n : 'wird eingerichtet') : null,
+        i.c && i.c.casino ? stat('Casino-Wert', fmtShort(i.c.casino)) : null),
       news.length ? el('ul.fnews', news.map(newsLine)) : el('p.fcard__quiet', 'Noch keine Highlights.'),
       el('div.fcard__actions',
         el('button.btn.btn--pink.btn--sm', { type: 'button', onclick: () => openDuelSetup(p) }, '⚔️ Duell'),
         el('a.btn.btn--cyan.btn--sm', { href: profileHref(p.id) }, '👤 Profil'),
+        casinoOf(p) ? el('a.btn.btn--gold.btn--sm', { href: `#/besuch/${encodeURIComponent(p.id)}` }, '🏗️ Casino') : null,
         el('button.btn.btn--ghost.btn--sm', { type: 'button', onclick: () => openCompare(p) }, '📊 Vergleich'),
         removeBtn(id, p.name)));
   }
@@ -416,6 +420,7 @@ export function mount(root) {
       ['Rekord-Guthaben', a.peak || 0, b.peak || 0, fmt],
       ['Freispiele ausgelöst', a.bonus || 0, b.bonus || 0, fmt],
       ['Duelle gewonnen', a.duelW || 0, b.duelW || 0, fmt],
+      ['Casino-Wert', (a.c && a.c.casino) || 0, (b.c && b.c.casino) || 0, fmt],
       ['Abzeichen', a.ach || 0, b.ach || 0, fmt],
     ];
     let score = [0, 0];

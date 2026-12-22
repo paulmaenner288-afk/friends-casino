@@ -168,6 +168,8 @@ export async function giftFlow(g, chips) {
 
 /** Hinweis in einem Spiel, wenn der Einsatz nicht mehr reicht. */
 export function brokeHint() {
+  const till = st.tillChips();
+  if (till >= 100) return el('div.broke-hint', el('span', `In der Kasse deines Casinos liegen ${fmt(till)} Chips. `), el('a', { href: '#/meincasino' }, 'Kasse leeren'));
   return el('div.broke-hint',
     el('span', 'Keine Chips mehr? '),
     el('a', { href: '#/' }, st.rescueReady() ? 'Hol dir Rettungs-Chips in der Lobby!' : 'In der Lobby gibt es Nachschub.'));

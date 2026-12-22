@@ -51,23 +51,38 @@ import * as pusher from './games/pusher.js';
 import * as keno from './games/keno.js';
 import * as lotto from './games/lotto.js';
 import * as bingo from './games/bingo.js';
+import * as penalty from './games/penalty.js';
+import * as safe from './games/safe.js';
+import * as balloon from './games/balloon.js';
+import * as diver from './games/diver.js';
+import * as wires from './games/wires.js';
+import * as fishing from './games/fishing.js';
 import * as friends from './views/friends.js';
 import * as admin from './views/admin.js';
 import * as player from './views/player.js';
+import * as meincasino from './views/meincasino.js';
+import * as besuch from './views/besuch.js';
+import * as discover from './views/discover.js';
+import { hasNews } from './news-data.js';
 import { attachHowto } from './howto.js';
 import { mountTourBar } from './tour.js';
 import { initTour } from './tour-state.js';
+import { initCasino } from './casino/state.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
-  freunde: friends, duell: { mount: friends.mountDuel }, admin, pokertisch: mpPoker, spieler: player,
+  freunde: friends, duell: { mount: friends.mountDuel }, admin, pokertisch: mpPoker, spieler: player, meincasino, besuch, entdecken: discover,
 };
 // Neue Spiele: Pfad laut st.GAMES
 Object.assign(ROUTES, {
   baccarat, videopoker, threecard, caribbean, letitride, paigow, hilo, casinowar, dragontiger, reddog, andarbahar,
   craps, sicbo, chuckaluck, gluecksrad: wheel, dice, limbo, crash, mines, tower, huehnerstrasse: chicken, plinko,
   pferderennen: horses, muenzschieber: pusher, keno, lotto, bingo, boerse: stocks,
+  elfmeter: penalty, tresor: safe, ballon: balloon, schatztaucher: diver, draehte: wires, angeln: fishing,
 });
+
+/** Seiten ohne eigenen Menüpunkt gehören zu einem anderen. */
+const NAV_OF = { '': 'lobby', regeln: 'entdecken', besuch: 'meincasino' };
 
 let current = null; // { unmount, guard }
 let currentPath = null;
@@ -127,7 +142,7 @@ async function route() {
   view.className = `view view--${target || 'lobby'}`;
   currentPath = target;
   lastHash = location.hash;
-  $$('[data-nav]').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === (target || 'lobby')));
+  $$('[data-nav]').forEach((a) => a.classList.toggle('is-active', a.dataset.nav === (NAV_OF[target] || target)));
   window.scrollTo(0, 0);
   try {
     const r = mod.mount(view, rest);
@@ -135,12 +150,32 @@ async function route() {
     // „So geht's“-Knopf im Spielkopf (beim ersten Besuch eines Spiels öffnet er sich einmal von selbst).
     if (target) offTourBar = mountTourBar(view, target);
     attachHowto(view, target, { auto: target !== 'pokertisch' && !st.feature() });
+    jumpTo(rest[0]);
   } catch (e) {
     console.error(e);
     view.append(el('p.error', 'Da ist etwas schiefgelaufen. Bitte lade die Seite neu.'));
   }
+  paintNews();
 }
 
+/** Adressen wie #/profil/geraet oder #/lobby/tour springen zu einem Abschnitt der Seite (data-part). */
+function jumpTo(name) {
+  const node = /^[a-z]+$/.test(name || '') && view.querySelector(`[data-part~="${name}"]`);
+  if (!node) return;
+  node.scrollIntoView({ block: 'start' });
+  const y = scrollY;
+  // Nachgeladenes darüber kann die Seite noch verschieben – nur nachrücken, wenn niemand gescrollt hat.
+  setTimeout(() => { if (node.isConnected && Math.abs(scrollY - y) < 3) node.scrollIntoView({ block: 'start' }); }, 700);
+}
+
+/** Kleiner Punkt am Menü, solange die neuesten Neuigkeiten nicht angeschaut sind. */
+function paintNews() {
+  const fresh = hasNews();
+  $$('[data-nav="entdecken"]').forEach((a) => {
+    a.classList.toggle('has-news', fresh);
+    a.setAttribute('aria-label', fresh ? 'Entdecken – es gibt Neues' : 'Entdecken');
+  });
+}
 
 // ---------------------------------------------------------------- Kopfzeile
 
@@ -292,6 +327,7 @@ function start() {
   injectDefs();
   st.load();
   initTour();
+  initCasino();
   initHeader();
   if (st.registered()) {
     returnPokerStack();

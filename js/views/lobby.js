@@ -10,6 +10,7 @@ import { logoEl, chipIcon } from '../ui.js';
 import { openDailyWheel, claimRescueFlow } from '../bonus.js';
 import { sfx } from '../audio.js';
 import { tourCard } from '../tour.js';
+import { casinoCard } from '../casino/card.js';
 import { INFO } from '../games/catalog.js';
 import { MACHINES, MACHINE_ORDER } from '../games/slots-logic.js';
 
@@ -81,7 +82,7 @@ function coinArt() {
   return el('div.art.art-coin', el('div.art-coin__coin', el('div.art-coin__face', '★'), el('div.art-coin__face.art-coin__face--back', 'C')));
 }
 
-export function mount(root) {
+export function mount(root, rest = []) {
   const S = st.player();
   const timers = [];
 
@@ -142,7 +143,7 @@ export function mount(root) {
       el('span.tile__play', 'Spielen ▸')),
     t.game ? el('span.tile__rounds', `${fmt(S.stats.rounds[t.game] || 0)} ${(S.stats.rounds[t.game] || 0) === 1 ? 'Runde' : 'Runden'}`) : null);
   const featured = TILES.map((t) => ({ ...t, game: t.key, cat: st.GAMES[t.key].cat }));
-  const CAT_BADGE = { cards: 'KARTEN', table: 'TISCH', quick: 'SCHNELL', lottery: 'LOTTERIE', slots: 'AUTOMAT' };
+  const CAT_BADGE = { cards: 'KARTEN', table: 'TISCH', quick: 'SCHNELL', lottery: 'LOTTERIE', slots: 'AUTOMAT', mini: 'MINIGAME' };
   let pal = 0;
   const minis = [
     ...MACHINE_ORDER.map((id) => {
@@ -156,6 +157,8 @@ export function mount(root) {
 
   let cat = localStorage.getItem(CAT_KEY) || 'all';
   if (cat !== 'all' && !st.CATEGORIES[cat]) cat = 'all';
+  // Direkt zu einer Kategorie: #/lobby/mini
+  if (rest[0] === 'all' || st.CATEGORIES[rest[0]]) { cat = rest[0]; localStorage.setItem(CAT_KEY, cat); }
   let query = '';
   const countIn = (c) => featured.filter((t) => t.cat === c).length + minis.filter((g) => g.cat === c && g.game).length;
   const catBtns = {};
@@ -174,7 +177,7 @@ export function mount(root) {
   });
   const filter = el('div.lobby-filter', filterRow, el('label.lobby-filter__find', el('span', { 'aria-hidden': 'true' }, '🔍'), search));
   const listBox = el('div.lobby-list');
-  const games = el('section.lobby-games', { 'aria-label': 'Spiele' }, filter, listBox);
+  const games = el('section.lobby-games', { 'aria-label': 'Spiele', dataset: { part: ['all', ...Object.keys(st.CATEGORIES)].join(' ') } }, filter, listBox);
   const all = [...featured, ...minis];
   function paintGames() {
     Object.entries(catBtns).forEach(([k, b]) => { b.classList.toggle('is-on', k === cat); b.setAttribute('aria-selected', String(k === cat)); });
@@ -224,12 +227,14 @@ export function mount(root) {
   });
 
   const tour = tourCard();
-  root.append(hero, bonus, tour.el, el('div.lobby-grid', games, side));
+  const mine = casinoCard();
+  root.append(hero, bonus, mine.el, tour.el, el('div.lobby-grid', games, side));
 
   return () => {
     timers.forEach(clearInterval);
     offChips();
     offStats();
     tour.destroy();
+    mine.destroy();
   };
 }

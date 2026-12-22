@@ -1,6 +1,7 @@
 // Regeln & Fairness: wie gemischt wird und wie hoch die Auszahlungsquoten sind.
 
 import { el } from '../util.js';
+import { withIcon } from '../ui.js';
 import { MACHINES, MACHINE_ORDER, triggerChance } from '../games/slots-logic.js';
 import { rtp as scratchRtp } from '../games/scratch-logic.js';
 import { GAMBLE_CAP } from '../games/gamble-logic.js';
@@ -9,6 +10,7 @@ import { GAMES, CATEGORIES, maxBet } from '../state.js';
 import { HOWTO, howtoBody } from '../howto.js';
 import { REWARDS } from '../streaks-logic.js';
 import { TASKS, ITEMS, PAID_PER_DAY, CHEST_MIN, CHEST_MAX, ITEM_PCT } from '../tour-logic.js';
+import * as MC from '../casino/logic.js';
 
 export function mount(root) {
   const fmtN = (n) => n.toLocaleString('de-DE');
@@ -28,7 +30,7 @@ export function mount(root) {
     ['🎲 Risiko', '100 %', `Nach einem Gewinn: Rot/Schwarz (×2, Chance 1/2), richtige Farbe (×4, Chance 1/4) oder Risikoleiter (1 Stufe ×2 mit 1/2, 2 Stufen ×4 mit 1/4). Jede Karte kommt aus einem frisch gemischten 52er-Deck. Höchstens bis zum ${GAMBLE_CAP}-Fachen.`],
   ];
   root.append(
-    el('div.page-head', el('h1.page-title', '📜 Regeln & Fairness'), el('p.page-sub', 'Alles mit offenen Karten – und nur zum Spaß.')),
+    el('div.page-head', el('h1.page-title', withIcon('📜 Regeln & Fairness')), el('p.page-sub', 'Alles mit offenen Karten – und nur zum Spaß.')),
     el('section.panel',
       el('h2', 'Wie wird gemischt?'),
       el('p', 'Alle Zufallsergebnisse kommen aus dem kryptografischen Zufallsgenerator deines Browsers (crypto.getRandomValues). Karten werden mit dem Fisher-Yates-Verfahren gemischt, Walzen, Kugel und Rad ziehen jedes Feld mit exakt der angegebenen Wahrscheinlichkeit. Die Animationen zeigen nur das Ergebnis – sie beeinflussen es nicht.')),
@@ -50,6 +52,23 @@ export function mount(root) {
         el('li', 'Serien laufen nie ab. Du kannst jederzeit aufhören und Tage später weitermachen.'),
         el('li', 'Eine Serie ist reiner Zufall: Sie ändert keine Gewinnchance und bringt keine Chips. Fünfmal in Folge klappt beim Münzwurf in 1 von 32 Fällen, zwölfmal in 1 von 4.096.'),
         el('li', `Belohnungen sind nur Optik: ${REWARDS.map((r) => `ab ${r.need} in Folge der Rahmen „${r.frameName}“, der Titel „${r.titleName}“ und die ${r.coinName}`).join('; ')}.`))),
+    el('section.panel', { dataset: { part: 'meincasino' } },
+      el('h2', '🏗️ Mein Casino'),
+      el('ul.rules-list',
+        el('li', `Das Gründen ist kostenlos, gebaut wird mit deinen Chips: ${MC.partSections(1).length} Abschnitte mit ${MC.progress(null).all} Ausbauten, zusammen genau ${fmtN(MC.TOTAL)} Chips.`),
+        el('li', 'Es gibt keine Wartezeiten und keine Zusatzaufgaben. Wer genug Chips hat, darf sofort bauen, und ein neuer Abschnitt öffnet sich in dem Moment, in dem du ihn bezahlst.'),
+        el('li', `Jede Attraktion und jede Deko bringt feste Chips pro Stunde; die Zahl steht vor dem Kauf dabei. Die Kasse sammelt ${MC.BASE_HOURS} Stunden lang, auch wenn du weg bist. Jede eingestellte Person macht ${MC.STAFF_HOURS} Stunden mehr daraus. Ist die Kasse voll, kommt nichts mehr dazu, es geht aber auch nichts verloren.`),
+        el('li', `Eigene Runden locken Gäste an: Jede bringt so viel wie ${MC.PLAY_MINUTES} Minuten Einnahmen (mindestens ${MC.PLAY_MIN} Chips), für höchstens ${MC.PLAY_ROUNDS} Runden am Tag. Welches Spiel, welcher Einsatz und ob du gewinnst, ist dabei egal.`),
+        el('li', 'Farben, Licht und Umstellen kosten nichts. Verkaufen kann man nichts.'),
+        el('li', 'Der Casino-Wert ist alles, was du hineingesteckt hast. Dafür gibt es eine eigene Rangliste, und in der Tageswertung zählt Bauen nicht als Verlust.'),
+        el('li', 'Wer zu Besuch kommt, sieht dein Haus und seinen Namen, aber nicht deine Kasse, und kann nichts verändern.'),
+        el('li', 'Dein Casino ändert keine Gewinnchance in den Spielen.')),
+      el('div.rules-table', MC.partSections(1).map((s) => {
+        const sec = MC.SECTIONS[s];
+        const hour = MC.thingsOf(s).reduce((n, x) => n + x.hour[x.hour.length - 1], 0);
+        return el('div.rules-row', el('b', `${sec.icon} ${sec.name}`), el('span.rules-q', `${fmtN(MC.sectionCost(s))} Chips`),
+          el('p', `${sec.price ? `Eröffnung ${fmtN(sec.price)}, danach ` : ''}${MC.sectionSteps(s) - (sec.price ? 1 : 0)} Ausbauten. Komplett ausgebaut bringt der Abschnitt ${fmtN(hour)} Chips pro Stunde.`));
+      }))),
     el('section.panel',
       el('h2', '🧭 Casino-Tour'),
       el('ul.rules-list',
@@ -71,7 +90,7 @@ export function mount(root) {
       el('h2', 'Einsätze & Auto-Spiel'),
       el('ul.rules-list',
         el('li', 'Neben den festen Stufen kannst du über „✎“ jeden eigenen Einsatz eingeben – höchstens so viel, wie du gerade hast.'),
-        el('li', `Höchsteinsatz pro Runde: Slots ${fmtN(maxBet('slots'))}, Blackjack, Roulette, Coin Flip und die meisten Tischspiele ${fmtN(maxBet('roulette'))}, Video-Poker, Plinko, Münzschieber, Keno und Bingo ${fmtN(maxBet('keno'))}, Let It Ride ${fmtN(maxBet('letitride'))} (drei Einsätze), Lotto ${fmtN(maxBet('lotto'))}. Beim Poker bestimmt ihr das Buy-in selbst, Duelle haben feste Einsätze.`),
+        el('li', `Höchsteinsatz pro Runde: Slots ${fmtN(maxBet('slots'))}, Blackjack, Roulette, Coin Flip, die meisten Tischspiele und Minigames ${fmtN(maxBet('roulette'))}, Video-Poker, Plinko, Münzschieber, Keno, Bingo und Angeln ${fmtN(maxBet('keno'))}, Let It Ride ${fmtN(maxBet('letitride'))} (drei Einsätze), Lotto ${fmtN(maxBet('lotto'))}. Beim Poker bestimmt ihr das Buy-in selbst, Duelle haben feste Einsätze.`),
         el('li', 'Gewinne werden immer auf ganze Chips abgerundet.'),
         el('li', 'Auto-Spiel (Slots, Dice, Plinko, Keno und weitere): 10, 25, 50, 100 Runden oder bis Stopp. Es hält bei Freispielen, wenn die Chips nicht mehr reichen, beim Verlassen des Spiels und – wenn du willst – bei einem großen Gewinn an.'),
         el('li', 'Verlässt du ein Spiel mitten in einer Runde, wird sie fair zu Ende gerechnet: offene Entscheidungen bekommen die vorsichtigste Wahl (z. B. auszahlen statt weiterspielen, passen statt mitgehen).'))),
@@ -81,7 +100,8 @@ export function mount(root) {
         el('li', 'Start mit 10.000 Chips.'),
         el('li', 'Einmal am Tag: Glücksrad mit 500 bis 5.000 Chips (jedes Feld gleich wahrscheinlich).'),
         el('li', `Casino-Tour: Schatzkiste mit ${fmtN(CHEST_MIN)} bis ${fmtN(CHEST_MAX)} Chips, höchstens ${PAID_PER_DAY}-mal am Tag.`),
-        el('li', 'Unter 100 Chips? Alle 30 Minuten gibt es 5.000 Rettungs-Chips.'),
+        el('li', 'Mein Casino: Die Einnahmen aus deiner Kasse kannst du jederzeit abholen.'),
+        el('li', 'Unter 100 Chips? Alle 30 Minuten gibt es 5.000 Rettungs-Chips. Was in der Kasse deines Casinos liegt, zählt dabei mit.'),
         el('li', 'Chips sind reine Spielwährung: Sie können nicht gekauft, verkauft oder ausgezahlt werden.'))),
   );
 }

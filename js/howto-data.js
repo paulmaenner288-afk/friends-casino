@@ -145,9 +145,39 @@ export const HOWTO = {
     steps: ['Schwierigkeit wählen und starten.', 'Auf jeder Ebene eine Tür wählen – hinter manchen lauert eine Falle.', 'Jede richtige Tür steigert den Faktor. Auszahlen jederzeit möglich.'],
     example: 'Stufe Leicht (4 Türen, 1 Falle): 3 Ebenen geschafft, dann auszahlen → dein Einsatz × Faktor der 3. Ebene.',
   },
+  penalty: {
+    goal: 'Möglichst viele Elfmeter hintereinander verwandeln.',
+    steps: ['Einsatz und Gegner wählen: Manni aus der Kreisliga deckt eine Ecke, Titania eine ganze Seite, Krake Oktavia drei Ecken.', 'Anpfiff, dann auf eine der sechs Ecken im Tor tippen.', 'Jedes Tor erhöht den Faktor. Nach jedem Tor kannst du auszahlen; wird gehalten, ist der Einsatz weg.'],
+    example: 'Gegen Titania triffst du dreimal und zahlst bei ×3,24 aus → 100 werden zu 324.',
+  },
+  safe: {
+    goal: 'An jeder Tür das richtige Rad finden, bevor alle Alarmlampen leuchten.',
+    steps: ['Tresor wählen: Sparschwein (4 Räder, 3 Versuche), Bankfach (4 Räder, 2 Versuche) oder Goldkammer (6 Räder, 2 Versuche).', 'Räder antippen. Das richtige öffnet die Tür, jedes falsche lässt eine Alarmlampe angehen.', 'Vor jeder neuen Tür kannst du auszahlen. Leuchten alle Lampen, ist der Einsatz weg.'],
+    example: 'Im Bankfach zwei Türen geöffnet, dann bei ×3,84 ausgezahlt → 100 werden zu 384.',
+  },
+  balloon: {
+    goal: 'Den Ballon so groß wie möglich aufpumpen und auszahlen, bevor er platzt.',
+    steps: ['Einsatz wählen und den Ballon aufblasen.', 'Auf den Ballon oder die Pumpe tippen: Der Faktor steigt mit jedem Pumpstoß. Unter „Platz-Risiko“ steht, wie gefährlich der nächste ist.', 'Rechtzeitig auszahlen – platzt der Ballon, ist der Einsatz weg.'],
+    example: 'Sieben Pumpstöße, dann bei ×2,00 ausgezahlt → 100 werden zu 200.',
+  },
+  diver: {
+    goal: 'So tief wie möglich tauchen und Schätze sammeln, ohne den Hai zu treffen.',
+    steps: ['Einsatz wählen und abtauchen.', 'In jeder Tiefe ein Versteck antippen. Hinter einem steckt der Hai, hinter den anderen ein Fund, der deinen Gewinn unterschiedlich stark erhöht.', 'Auftauchen kannst du nach jedem Fund. Trifft es den Hai, sind alle Funde weg.'],
+    example: 'Funde ×1,3, ×1,2 und ×1,4 ergeben zusammen ×2,09 → 100 werden zu 209.',
+  },
+  wires: {
+    goal: 'So viele harmlose Drähte wie möglich durchschneiden.',
+    steps: ['Wählen, wie viele der acht Drähte heiß sind: 1, 2 oder 3.', 'Draht antippen und schneiden. Harmlose Drähte erhöhen den Faktor.', 'Jederzeit auszahlen. Erwischst du einen heißen Draht, gibt es Konfetti, aber keine Chips.'],
+    example: 'Bei 2 heißen Drähten vier harmlose geschnitten, ausgezahlt bei ×4,48 → 100 werden zu 448.',
+  },
+  fishing: {
+    goal: 'Etwas Großes an die Angel bekommen und das Fangbuch füllen.',
+    steps: ['Einsatz und Angelstelle wählen: Ufer ist ruhig, See spannend, Hochsee wild.', 'Auswerfen und abwarten, was anbeißt. Jeder Fang hat einen festen Faktor.', 'Neue Fänge landen im Fangbuch. Zurück ins Wasser dürfen alle.'],
+    example: 'Am See beißt ein Kugelfisch an (×3) → 100 werden zu 300. Eine einzelne Socke bringt nichts.',
+  },
   chicken: {
     goal: 'Das Huhn sicher über möglichst viele Spuren bringen.',
-    steps: ['Stufe wählen (höher = gefährlicher, aber mehr Gewinn).', 'Vorwärts: Jede geschaffte Spur erhöht den Faktor.', 'Rechtzeitig auszahlen – ein Unfall kostet den Einsatz.'],
+    steps: ['Stufe wählen (höher = gefährlicher, aber mehr Gewinn) und starten.', 'Auf die Straße tippen: Mit jedem Tipp läuft das Huhn eine Spur weiter und der Faktor steigt.', 'Rechtzeitig auszahlen – ein Unfall kostet den Einsatz. Das Huhn ist danach nur kurz benommen.'],
     example: 'Stufe Leicht, 5 Spuren geschafft, Auszahlen bei ×1,64 → 100 werden zu 164.',
   },
   plinko: {

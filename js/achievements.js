@@ -2,6 +2,8 @@
 
 import * as st from './state.js';
 import { ITEMS } from './tour-logic.js';
+import * as MC from './casino/logic.js';
+import { caught } from './games/fishing-logic.js';
 
 const GAME_COUNT = Object.keys(st.GAMES).length;
 const played = (s) => Object.keys(st.GAMES).filter((k) => (s.stats.rounds[k] || 0) > 0).length;
@@ -78,6 +80,20 @@ export const ACHIEVEMENTS = [
   { id: 'tour25', icon: '🌍', name: 'Weltenbummler', desc: 'Schließ 25 Casino-Touren ab.', test: (s) => s.tours.n >= 25, progress: (s) => [s.tours.n, 25] },
   { id: 'souv5', icon: '🧳', name: 'Kofferpacker', desc: 'Finde 5 verschiedene Sammelstücke in Schatzkisten.', test: (s) => s.tours.items.length >= 5, progress: (s) => [s.tours.items.length, 5] },
   { id: 'souvall', icon: '🏛️', name: 'Kleines Museum', desc: `Finde alle ${ITEMS.length} Sammelstücke.`, test: (s) => s.tours.items.length >= ITEMS.length, progress: (s) => [s.tours.items.length, ITEMS.length] },
+  // ---- Minigames
+  once('penalty', '⚽', 'Elfmeterheld', 'Verwandle alle acht Elfmeter in einer Runde.', 'penaltyAll'),
+  once('safe', '🔐', 'Meisterdieb', 'Öffne alle fünf Türen eines Tresors.', 'safeAll'),
+  once('balloon', '🎈', 'Dicke Luft', 'Zahl beim Ballon bei ×10 oder mehr aus.', 'balloonBig'),
+  once('diver', '🧰', 'Schatzgräber', 'Hol beim Schatztaucher die Truhe aus 150 Metern Tiefe.', 'diverAll'),
+  once('wires', '✂️', 'Ruhige Hand', 'Schneide alle harmlosen Drähte einer Bombe durch.', 'wiresAll'),
+  once('fish', '🎣', 'Dicker Fisch', 'Angel einen Fang, der das 10-Fache oder mehr bringt.', 'fishTop'),
+  { id: 'fishbook', icon: '📖', name: 'Fangbuch', desc: 'Fang 15 verschiedene Dinge beim Angeln.', test: (s) => caught(s.catch) >= 15, progress: (s) => [caught(s.catch), 15] },
+  // ---- Mein Casino
+  { id: 'mcfound', icon: '🧱', name: 'Baugenehmigung', desc: 'Gründe dein eigenes Casino und bau die erste Attraktion.', test: (s) => MC.value(s.casino) > 0 },
+  ...MC.SECTIONS.slice(1).map((sec, i) => ({ id: `mc${sec.id}`, icon: sec.icon, name: `Eröffnung: ${sec.short}`, desc: `Eröffne in „Mein Casino“ den Abschnitt „${sec.name}“.`, test: (s) => !!s.casino && MC.isOpen(s.casino, i + 1) })),
+  { id: 'mcguests', icon: '🎟️', name: 'Volles Haus', desc: 'Begrüße 10.000 Gäste in deinem Casino.', test: (s) => !!s.casino && s.casino.g >= 10000, progress: (s) => [Math.floor(s.casino ? s.casino.g : 0), 10000] },
+  once('mcvisit', '👋', 'Hoher Besuch', 'Schau dir das Casino von jemand anderem an.', 'casinoVisits'),
+  { id: 'mcmogul', icon: '🏰', name: 'Casino-Mogul', desc: 'Bau alle fünf Abschnitte deines Casinos komplett aus.', test: (s) => MC.partDone(s.casino, 1) || (!!s.casino && s.casino.p >= 1), progress: (s) => { const p = MC.progress(s.casino, 1); return [p.done, p.all]; } },
 ];
 
 /** Neue Abzeichen freischalten → Liste der neuen. */

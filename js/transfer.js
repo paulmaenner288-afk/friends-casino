@@ -115,7 +115,7 @@ export function transferPanel() {
       copy();
     }
   };
-  return el('section.panel.xfer',
+  return el('section.panel.xfer', { dataset: { part: 'geraet' } },
     el('div.panel__head', el('h2', '📱 Auf anderem Gerät spielen')),
     el('p', 'Nimm deinen Spielstand mit aufs iPad, Handy oder einen anderen Computer. Danach spielen beide Geräte mit demselben Stand – das zuletzt benutzte Gerät gilt.'),
     el('div.xfer__grid',

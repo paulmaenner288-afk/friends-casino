@@ -9,6 +9,7 @@ import { fetchFriends } from '../sync.js';
 import { chipIcon } from '../ui.js';
 import { avatarEl, nameEl, bioEl, titleEl, streakGrid, souvenirShelf, THEMES, themeOf, achievement } from '../profile-ui.js';
 import { sendFriendRequest, socialState } from './friends.js';
+import { casinoPanel } from '../casino/card.js';
 
 const gameLabel = (k) => (st.GAMES[k] ? `${st.GAMES[k].icon} ${st.GAMES[k].name}` : MACHINES[k] ? `🎰 ${MACHINES[k].name}` : '–');
 const pctOf = (a, b) => (b > 0 ? `${Math.round((a / b) * 100)} %` : '–');
@@ -66,6 +67,8 @@ export function playerView(p, { me = false } = {}) {
       i.machine && MACHINES[i.machine] ? card('🎰', 'Lieblingsautomat', MACHINES[i.machine].name) : null,
       i.wagered ? card('🪙', 'Gesamteinsatz', fmtShort(i.wagered)) : null,
       i.won ? card('💸', 'Gesamt ausgezahlt', fmtShort(i.won)) : null),
+
+    casinoPanel(p, me),
 
     el('section.panel',
       el('div.panel__head', el('h2', '🔥 Serien-Rekorde'), el('span.link', 'in Folge richtig')),

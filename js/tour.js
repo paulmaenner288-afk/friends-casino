@@ -24,7 +24,7 @@ function chestText() {
 
 /** Karte in der Lobby. → { el, destroy() } */
 export function tourCard() {
-  const node = el('section.tour', { 'aria-label': 'Casino-Tour' });
+  const node = el('section.tour', { 'aria-label': 'Casino-Tour', dataset: { part: 'tour' } });
 
   function paint() {
     const t = tour();

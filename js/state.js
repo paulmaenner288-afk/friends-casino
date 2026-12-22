@@ -5,6 +5,7 @@ import { randomId } from './rng.js';
 import { localDay } from './util.js';
 import { STREAK_COUNTERS, STREAK_RECORDS, applyStep, cleanStreaks, titleNumber, topStreak } from './streaks-logic.js';
 import { cleanTour, cleanTours, itemsToMask } from './tour-logic.js';
+import { cleanCasino, encode as encodeCasino, till as casinoTill, value as casinoValue } from './casino/logic.js';
 
 const KEY = 'friendsCasino.v1';
 
@@ -41,7 +42,6 @@ export const GAMES = {
   crash: { name: 'Crash', icon: '📈', path: 'crash', cat: 'quick', max: 1000000 },
   mines: { name: 'Mines', icon: '💣', path: 'mines', cat: 'quick', max: 1000000 },
   tower: { name: 'Tower', icon: '🗼', path: 'tower', cat: 'quick', max: 1000000 },
-  chicken: { name: 'Hühnerstraße', icon: '🐔', path: 'huehnerstrasse', cat: 'quick', max: 1000000 },
   plinko: { name: 'Plinko', icon: '🔻', path: 'plinko', cat: 'quick', max: 100000 },
   stocks: { name: 'Börse', icon: '💹', path: 'boerse', cat: 'quick', max: 1000000 },
   horses: { name: 'Pferderennen', icon: '🏇', path: 'pferderennen', cat: 'quick', max: 1000000 },
@@ -49,10 +49,18 @@ export const GAMES = {
   keno: { name: 'Keno', icon: '🔢', path: 'keno', cat: 'lottery', max: 100000 },
   lotto: { name: 'Lotto 6 aus 49', icon: '🎱', path: 'lotto', cat: 'lottery', max: 10000 },
   bingo: { name: 'Bingo', icon: '🅱️', path: 'bingo', cat: 'lottery', max: 100000 },
+  chicken: { name: 'Hühnerstraße', icon: '🐔', path: 'huehnerstrasse', cat: 'mini', max: 1000000 },
+  penalty: { name: 'Elfmeter', icon: '⚽', path: 'elfmeter', cat: 'mini', max: 1000000 },
+  safe: { name: 'Tresorknacker', icon: '🔐', path: 'tresor', cat: 'mini', max: 1000000 },
+  balloon: { name: 'Ballon', icon: '🎈', path: 'ballon', cat: 'mini', max: 1000000 },
+  diver: { name: 'Schatztaucher', icon: '🤿', path: 'schatztaucher', cat: 'mini', max: 1000000 },
+  wires: { name: 'Drähte', icon: '✂️', path: 'draehte', cat: 'mini', max: 1000000 },
+  fishing: { name: 'Angeln', icon: '🎣', path: 'angeln', cat: 'mini', max: 100000 },
 };
 
 export const CATEGORIES = {
   slots: { name: 'Slots', icon: '🎰' },
+  mini: { name: 'Minigames', icon: '🕹️' },
   cards: { name: 'Karten', icon: '🃏' },
   table: { name: 'Tisch', icon: '🎲' },
   quick: { name: 'Schnelle Spiele', icon: '⚡' },
@@ -71,6 +79,7 @@ const COUNTERS = ['blackjacks', 'jackpots', 'bigWins', 'megaWins', 'splitBoth', 
   'diceLong', 'limboHigh', 'vpQuads', 'vpRoyal', 'wheelTop', 'warWins', 'dtTie', 'rdTrips', 'tcpStraight',
   'towerTop', 'horseLong', 'lottoFour', 'bingoTriple', 'csFlush', 'pgWins', 'lirFull', 'abFirst',
   'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables', 'stockWins', 'stockLong',
+  'penaltyAll', 'safeAll', 'balloonBig', 'diverAll', 'wiresAll', 'fishTop', 'casinoVisits',
   ...STREAK_COUNTERS];
 
 export const ID_RE = /^[a-z0-9]{8,40}$/;
@@ -132,8 +141,24 @@ export function normalize(raw) {
   s.rev = Number.isFinite(s.rev) && s.rev > 0 ? Math.floor(s.rev) : 0;
   s.tour = cleanTour(s.tour);
   s.tours = cleanTours(s.tours);
+  s.casino = cleanCasino(s.casino);
+  s.catch = cleanCatch(s.catch);
   s.profile = cleanProfile(s.profile);
   return s;
+}
+
+/** Fangbuch vom Angeln: { Fischart: Anzahl }. */
+function cleanCatch(o) {
+  const out = {};
+  if (!o || typeof o !== 'object') return out;
+  for (const [k, v] of Object.entries(o).slice(0, 60)) if (/^[a-z]{2,12}$/.test(k) && v > 0 && Number.isFinite(v)) out[k] = Math.min(1e9, Math.floor(v));
+  return out;
+}
+/** Fang ins Fangbuch eintragen (wird mit der Runde zusammen gespeichert). → true, wenn die Art neu ist */
+export function noteCatch(id) {
+  const fresh = !S.catch[id];
+  S.catch[id] = (S.catch[id] || 0) + 1;
+  return fresh;
 }
 
 // ---------------------------------------------------------------- Profil (Bild, Rahmen, Status, Abzeichen)
@@ -276,6 +301,21 @@ export function receiveGift(g) {
 /** Absender im Geschenk-Dialog: von einem Spieler gesendet (ID „p-…“) oder vom Casino. */
 export const giftFrom = (g) => (g && typeof g.id === 'string' && g.id.startsWith('p-') && g.sender ? `Von ${g.sender}` : 'Vom Friends Casino');
 
+/**
+ * Chips zwischen Guthaben und „Mein Casino“ verschieben (delta < 0: bauen, > 0: Kasse leeren) und speichern.
+ * Zählt nicht als Gewinn oder Verlust des Tages – sonst sähe jeder, der baut, wie ein Verlierer aus.
+ */
+export function casinoMoney(delta, { hold = false } = {}) {
+  delta = Math.trunc(delta);
+  ensureDay();
+  S.chips = Math.max(0, S.chips + delta);
+  S.day.start += delta;
+  if (hold && delta > 0) held += delta;
+  bumpPeak();
+  save();
+  if (!hold) emit('chips', shownChips());
+}
+
 export function release(n) {
   held = Math.max(0, held - n);
   emit('chips', shownChips());
@@ -403,7 +443,10 @@ export function claimDaily(amount) {
   return true;
 }
 
-export const isBroke = () => S && total() < BROKE_BELOW && !S.fs;
+/** Chips, die in der Kasse des eigenen Casinos liegen. */
+export const tillChips = () => (S && S.casino ? casinoTill(S.casino).chips : 0);
+/** Pleite: weder im Guthaben noch in der eigenen Casino-Kasse liegen genug Chips. */
+export const isBroke = () => S && total() + tillChips() < BROKE_BELOW && !S.fs;
 export const rescueIn = () => (S ? Math.max(0, S.lastRescue + RESCUE_EVERY - Date.now()) : 0);
 export const rescueReady = () => isBroke() && rescueIn() === 0;
 
@@ -559,6 +602,9 @@ export function noteDuel(id, result, opponent) {
   return true;
 }
 
+/** Teil 1 von „Mein Casino“ einmal fertig gebaut? (schaltet den Titel frei, auch wenn sich Preise später ändern) */
+export const casinoFinished = (s = S) => !!(s && s.casino && s.casino.p >= 1);
+
 /** Kurzfassung für Rangliste und Freundesliste. */
 export function summary() {
   return {
@@ -584,10 +630,13 @@ export function summary() {
     // Der Server übernimmt hier beliebige Zähler (höchstens 24, Namen nur aus Buchstaben).
     c: {
       ...Object.fromEntries(PUBLIC_COUNTERS.map((k) => [k, S.stats.c[k] || 0])),
-      title: titleNumber(S.profile.title, topStreak(S.stats.c)),
+      title: titleNumber(S.profile.title, topStreak(S.stats.c), casinoFinished()),
       tours: S.tours.n,
       souv: itemsToMask(S.tours.items),
+      casino: casinoValue(S.casino),
     },
+    // Name und Aufbau für Besuche (der Server prüft Länge und Zeichen).
+    casino: S.casino ? { n: S.casino.n, d: encodeCasino(S.casino) } : null,
     wagered: S.stats.wagered,
     won: S.stats.won,
     since: S.created,

@@ -123,10 +123,18 @@ export const rewardByCoin = (key) => by('coin', key);
 export const rewardByFrame = (key) => by('frame', key);
 export const unlockedWith = (top, r) => !!r && top >= r.need;
 
+/** Titel für ein fertig gebautes Casino (Nummer 9, damit bei den Serien noch Platz für weitere bleibt). */
+export const CASINO_TITLE = { title: 'mogul', titleName: 'Casino-Mogul', no: 9 };
+
 /** Titel als Zahl für das öffentliche Profil (0 = keiner), nur wenn er freigeschaltet ist. */
-export const titleNumber = (key, top) => { const r = rewardByTitle(key); return unlockedWith(top, r) ? REWARDS.indexOf(r) + 1 : 0; };
+export const titleNumber = (key, top, mogul = false) => {
+  if (key === CASINO_TITLE.title) return mogul ? CASINO_TITLE.no : 0;
+  const r = rewardByTitle(key);
+  return unlockedWith(top, r) ? REWARDS.indexOf(r) + 1 : 0;
+};
 /** Titel aus den öffentlichen Zählern eines Spielers. → Text oder null */
 export function publicTitle(c) {
+  if (c && num(c.title) === CASINO_TITLE.no) return num(c.casino) > 0 ? CASINO_TITLE.titleName : null;
   const r = c && REWARDS[num(c.title) - 1];
   return r && topStreak(c) >= r.need ? r.titleName : null;
 }

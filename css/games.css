@@ -231,7 +231,7 @@
 .tdoor.is-picked { box-shadow: 0 0 0 3px #fff, 0 0 18px var(--gold); animation: tile-pop 0.35s; }
 
 /* ------------------------------------------------------------ Hühnerstraße */
-.road-wrap { position: relative; width: 100%; height: 100%; display: grid; grid-template-columns: 10% 1fr 10%; border-radius: 22px; overflow: hidden; border: 3px solid rgba(255, 210, 63, 0.4); }
+.road-wrap { position: relative; width: 100%; height: 100%; border-radius: 22px; overflow: hidden; border: 3px solid rgba(255, 210, 63, 0.4); }
 .road-side { display: grid; place-items: center; font-size: clamp(24px, 9cqh, 50px); background: linear-gradient(180deg, #1c7a3a, #0b3a1a); }
 .road { display: grid; grid-template-columns: repeat(var(--lanes), 1fr); background: linear-gradient(90deg, #2b2b3a, #23232f); overflow: hidden; }
 .lane { position: relative; border-left: 3px dashed rgba(255, 255, 255, 0.32); display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 8px 0; transition: background 0.2s; }
@@ -656,6 +656,9 @@
     --gx-h: calc(100dvh - var(--top-h) - env(safe-area-inset-top) - 72px - env(safe-area-inset-bottom) - 64px);
     min-height: 470px; gap: 6px;
   }
+  /* Mit dem Hinweis „zu wenig Chips“ wird die Seite länger, statt das Spielfeld zusammenzudrücken. */
+  .gx:has(.broke-hint) { height: calc(var(--gx-h) + 66px); min-height: 536px; }
+  .gx .broke-hint { margin-top: 0; }
   .view--fit { padding-top: 8px; padding-bottom: 4px; }
   .view--fit .game-head { margin-bottom: 4px; }
   .view--fit .game-title { font-size: 22px; }
@@ -698,8 +701,6 @@
   .limbo-presets .bet-select__btn { padding: 7px 5px; font-size: 12px; }
   .hlane { grid-template-columns: 62px 1fr 22px; }
   .war-label { width: 44px; font-size: 12px; }
-  .road-wrap { grid-template-columns: 8% 1fr 8%; }
-  .chick { left: calc(3.8% + 8.4% * var(--pos, 0)); }
 }
 @media (max-width: 380px) {
   .gx__bet .bet-select__btn { font-size: 12px; padding: 7px 1px; }

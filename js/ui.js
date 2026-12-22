@@ -14,6 +14,12 @@ export function closeModals() {
   [...openModals].forEach((m) => m());
 }
 
+/** Überschrift mit Symbol davor: Das Symbol behält seine Farben (der Goldverlauf gilt nur für die Schrift). */
+export function withIcon(title) {
+  const m = typeof title === 'string' && title.match(/^(\p{Extended_Pictographic}[\p{Extended_Pictographic}\u200d\ufe0f]*)\s+(.+)$/u);
+  return m ? [el('span.t-ico', { 'aria-hidden': 'true' }, m[1]), ` ${m[2]}`] : title;
+}
+
 /** Dialog mit goldenem Rahmen. actions: [{ label, cls, onClick(close), keep }] */
 export function modal({ title, body, actions = [], cls = '', dismissable = true, onClose } = {}) {
   let closed = false;
@@ -33,7 +39,7 @@ export function modal({ title, body, actions = [], cls = '', dismissable = true,
   }, a.label))) : null;
   const box = el(`div.modal.${cls || 'modal--std'}`, { role: 'dialog', 'aria-modal': 'true', 'aria-label': title || 'Dialog' },
     dismissable ? el('button.modal__x', { type: 'button', 'aria-label': 'Schließen', onclick: close }, '×') : null,
-    title ? el('h2.modal__title', title) : null,
+    title ? el('h2.modal__title', withIcon(title)) : null,
     el('div.modal__body', body),
     foot);
   const root = el('div.modal-backdrop', { onclick: (e) => { if (e.target === root && dismissable) close(); } }, box);

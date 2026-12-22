@@ -243,6 +243,31 @@ export const sfx = {
     ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((n, i) => tone(NOTES[n], 0.35, { type: 'triangle', vol: 0.14, at: 0.62 + i * 0.07 }));
   },
   whoosh() { noise(0.4, { vol: 0.2, freq: 400, q: 0.7, sweep: 3000 }); },
+  // ---------- Minigames
+  cluck() { [0, 0.11, 0.22].forEach((at, i) => tone(i === 2 ? 760 : 560, i === 2 ? 0.16 : 0.06, { type: 'sawtooth', vol: 0.06, at, slide: i === 2 ? 480 : 640 })); },
+  honk() { tone(392, 0.28, { type: 'square', vol: 0.07 }); tone(494, 0.28, { type: 'square', vol: 0.06 }); },
+  kick() { tone(170, 0.14, { type: 'sine', vol: 0.5, slide: 60 }); noise(0.06, { vol: 0.2, freq: 900, q: 1 }); },
+  cheer() { noise(0.9, { vol: 0.16, freq: 1100, q: 0.5, sweep: 1900 }); noise(0.7, { vol: 0.1, freq: 2400, q: 0.6, at: 0.1 }); },
+  block() { tone(210, 0.12, { type: 'sine', vol: 0.4, slide: 110 }); noise(0.1, { vol: 0.22, freq: 600, q: 1 }); noise(0.6, { vol: 0.07, freq: 700, q: 0.6, sweep: 350, at: 0.12 }); },
+  crank() { for (let i = 0; i < 6; i++) noise(0.03, { vol: 0.16, freq: 2600 + (i % 2) * 700, q: 6, at: i * 0.055 }); },
+  unlock() { tone(180, 0.1, { type: 'sine', vol: 0.4, slide: 90 }); noise(0.07, { vol: 0.25, freq: 1200, q: 2 }); tone(NOTES.G5, 0.3, { type: 'triangle', vol: 0.12, at: 0.14 }); tone(NOTES.C6, 0.4, { type: 'triangle', vol: 0.12, at: 0.22 }); },
+  buzz() { tone(110, 0.3, { type: 'sawtooth', vol: 0.09 }); tone(116, 0.3, { type: 'sawtooth', vol: 0.09 }); },
+  alarm() { for (let i = 0; i < 4; i++) { tone(880, 0.16, { type: 'square', vol: 0.06, at: i * 0.34 }); tone(660, 0.16, { type: 'square', vol: 0.06, at: i * 0.34 + 0.17 }); } },
+  pump(k = 0) { noise(0.22, { vol: 0.16, freq: 500 + k * 30, q: 0.8, sweep: 1500 + k * 60 }); tone(190 + k * 14, 0.16, { type: 'sine', vol: 0.12, slide: 260 + k * 18 }); },
+  pop() { noise(0.12, { vol: 0.55, freq: 1800, q: 0.4, sweep: 300 }); tone(240, 0.1, { type: 'square', vol: 0.14, slide: 60 }); },
+  splash() { noise(0.45, { vol: 0.24, freq: 900, q: 0.6, sweep: 2600 }); [0, 0.07, 0.15].forEach((at, i) => tone(500 + i * 190, 0.09, { type: 'sine', vol: 0.07, at, slide: 900 + i * 200 })); },
+  bubble() { [0, 0.09, 0.2].forEach((at, i) => tone(340 + i * 130, 0.08, { type: 'sine', vol: 0.11, at, slide: 700 + i * 160 })); },
+  snip() { noise(0.05, { vol: 0.3, freq: 5200, q: 3 }); tone(1900, 0.05, { type: 'triangle', vol: 0.1 }); },
+  reel() { for (let i = 0; i < 9; i++) tone(900 + i * 25, 0.025, { type: 'square', vol: 0.035, at: i * 0.05 }); },
+  // ---------- Mein Casino
+  hammer() { [0, 0.16, 0.32].forEach((at) => { tone(210, 0.08, { type: 'sine', vol: 0.34, at, slide: 120 }); noise(0.05, { vol: 0.22, freq: 2200, q: 1.4, at }); }); },
+  built() { ['C5', 'G5', 'C6'].forEach((n, i) => tone(NOTES[n], 0.26, { type: 'triangle', vol: 0.15, at: 0.42 + i * 0.09 })); },
+  register() { noise(0.05, { vol: 0.2, freq: 3000, q: 3 }); tone(1568, 0.5, { type: 'sine', vol: 0.14, at: 0.05 }); tone(2093, 0.6, { type: 'sine', vol: 0.12, at: 0.12 }); },
+  fanfare() {
+    [['C5', 0], ['C5', 0.16], ['C5', 0.32], ['G5', 0.48], ['E5', 0.78], ['G5', 0.94], ['C6', 1.1]].forEach(([n, at], i) => { tone(NOTES[n], i === 6 ? 1 : 0.24, { type: 'square', vol: 0.07, at }); tone(NOTES[n] / 2, i === 6 ? 1 : 0.24, { type: 'triangle', vol: 0.14, at }); });
+    tone(NOTES.E6, 1, { type: 'triangle', vol: 0.08, at: 1.1 });
+  },
+  firework() { noise(0.5, { vol: 0.08, freq: 600, q: 0.8, sweep: 3200 }); noise(0.35, { vol: 0.26, freq: 1400, q: 0.4, sweep: 300, at: 0.5 }); for (let i = 0; i < 6; i++) noise(0.05, { vol: 0.08, freq: 5200, q: 4, at: 0.62 + i * 0.07 }); },
   error() { tone(200, 0.15, { type: 'square', vol: 0.06 }); },
   fold() { noise(0.15, { vol: 0.2, freq: 1200, q: 0.6, sweep: 400 }); },
   check() { tone(300, 0.05, { type: 'sine', vol: 0.25 }); tone(300, 0.05, { type: 'sine', vol: 0.25, at: 0.12 }); },

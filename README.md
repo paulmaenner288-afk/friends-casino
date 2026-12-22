@@ -14,15 +14,25 @@ Chips sind eine virtuelle Spielwährung ohne Wert: keine Einzahlungen, keine Kä
 | **Rubbellos** | 3 gleiche Symbole gewinnen, bis 100× | 90 % |
 | **Coin Flip** | Kopf oder Zahl, Gewinn verdoppelt | 100 % |
 | **Börse** | Live-Chart (Kerzen oder Linie) mit fünf ausgedachten Aktien, Trends und Eilmeldungen. Tipp „steigt“ oder „fällt“, Laufzeit 10, 30 oder 60 s – richtig zahlt 1,94×. Die Richtung wird vorher 50 : 50 ausgelost, der Kursverlauf zeigt sie nur | 97 % |
-| **27 weitere Spiele** | Karten (Baccarat, Video-Poker, Three Card, Caribbean Stud, Let It Ride, Pai Gow, Hi-Lo, Casino War, Dragon Tiger, Red Dog, Andar Bahar), Tisch (Craps, Sic Bo, Chuck-a-Luck, Glücksrad), Schnelle Spiele (Dice, Limbo, Crash, Mines, Tower, Hühnerstraße, Plinko, Pferderennen, Münzschieber), Lotterie (Keno, Lotto, Bingo) | jeweils auf der Regeln-Seite |
+| **Minigames** | Elfmeter (Ecke wählen, jeder Treffer erhöht den Gewinn), Tresorknacker (das richtige Rad vor dem Alarm), Ballon (pumpen, bis man auszahlt), Schatztaucher (immer tiefer, der Hai lauert), Drähte (schneiden, ohne den heißen zu treffen), Angeln (kleine und seltene Fische) und die Hühnerstraße. Zufall statt Reaktionszeit, auszahlen nach jedem geschafften Schritt | ≈ 96 % (exakt berechnet), Hühnerstraße 97 % |
+| **26 weitere Spiele** | Karten (Baccarat, Video-Poker, Three Card, Caribbean Stud, Let It Ride, Pai Gow, Hi-Lo, Casino War, Dragon Tiger, Red Dog, Andar Bahar), Tisch (Craps, Sic Bo, Chuck-a-Luck, Glücksrad), Schnelle Spiele (Dice, Limbo, Crash, Mines, Tower, Plinko, Pferderennen, Münzschieber), Lotterie (Keno, Lotto, Bingo) | jeweils auf der Regeln-Seite |
 
 Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (5.000 alle 30 Minuten, wenn du pleite bist),
 gemeinsame Rangliste, Freundschaftsanfragen (oder sofort per Freundes-Link), Tagesvergleich, Highlights und Slot-Duelle (10 Spins, keine Chip-Übertragung),
 Poker-Tische mit Freunden (Einladung mit Buy-in, 30 s Zug-Timer), freie Einsätze, Auto-Spin (10–100 oder bis Stopp),
 Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), „So geht’s“-Erklärung für jedes Spiel,
-Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 67 Abzeichen, Soundeffekte (stummschaltbar),
+Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 82 Abzeichen, Soundeffekte (stummschaltbar),
 Geräte-Übertragung (QR-Code, Teilen/AirDrop oder Link einfügen – auch in der App auf dem Home-Bildschirm) und
 Geschenke vom Casino (Chips mit persönlicher Nachricht, poppen beim nächsten Öffnen der App auf).
+
+**Mein Casino** (`#/meincasino`): Aus Chips wird ein eigenes, gezeichnetes Haus. Es wächst in fünf Abschnitten (Hinterhof-Spielhalle,
+Neon-Saal, Kartensalon, Showbühne mit Bar, Penthouse mit Dachterrasse) mit 114 Ausbauten, zusammen genau 10.000.000 Chips. Plätze, Farben,
+Licht und der Name sind frei wählbar. Gäste bringen Einnahmen, auch wenn man weg ist (8 Stunden, je Person im Team 2 Stunden mehr), und jede
+eigene Runde lockt einen Gast zusätzlich an (100 Runden am Tag). Keine Wartezeiten, keine Countdowns, keine Strafen. Andere kann man besuchen
+(`#/besuch/<id>`), und die Rangliste gibt es auch nach Casino-Wert. Ist alles gebaut: Eröffnungsfeier, Titel „Casino-Mogul“ und Abzeichen.
+
+**Entdecken** (`#/entdecken`): „Was ist neu?“ mit den letzten Updates und „Was kann ich hier machen?“ mit einem Überblick, jeweils mit
+Knöpfen direkt zum Ziel. Ein Punkt am Menü zeigt, dass es Neues gibt.
 
 **Serien**: Coin Flip, Hi-Lo, Roulette (einfache Chancen), Blackjack, Börse und Dice zählen, wie oft man in Folge richtig liegt –
 mit wachsender Flamme (ab 3, 5 und 10), eigenem Rekord je Spiel und dem nächsten Rekord aus der Freundesliste.
@@ -41,16 +51,27 @@ index.html            Einstieg (alles in einer App, Hash-Routing: #/slots, #/pok
 css/casino.css        Design
 css/themes.css        Eigene Welt je Automat (Kulisse, Gehäuse, Freispiel-Modus)
 css/play.css          Serien und Casino-Tour
+css/minigames.css     Minigames
+css/mycasino.css      Mein Casino, Besuche, Karten in Lobby und Profil
+css/discover.css      Entdecken und das Menü mit sechs Einträgen
 js/                   App, Zustand, Sound, Effekte, Bonus, Rangliste
 js/streaks-logic.js   Serien: Regeln, Flammen-Stufen, Belohnungen (Anzeige: js/streaks.js, js/flame.js)
 js/tour-logic.js      Casino-Tour: Aufgaben, Sammelstücke, Schatzkiste (Spielstand: js/tour-state.js, Anzeige: js/tour.js)
+js/casino/plan.js     Mein Casino: ALLE Preise und Einnahmen (die einzige Stelle)
+js/casino/logic.js    Mein Casino: Rechnen, prüfen, verschlüsseln (ohne Oberfläche, getestet)
+js/casino/state.js    Mein Casino: Buchungen im Spielstand
+js/casino/art.js      Mein Casino: Zeichnungen (SVG) · scene.js: das Haus · guests.js: Gäste · card.js: kleine Karten
+js/views/meincasino.js Mein Casino: Seite mit Kasse, Baumarkt und Feier · besuch.js: Casinos anderer Spieler
+js/views/discover.js  Entdecken (Texte der Neuigkeiten: js/news-data.js)
 js/games/*-logic.js   Spielregeln ohne Oberfläche (getestet)
+js/games/mini-kit.js  Gemeinsames Gerüst der Minigames
 js/games/*.js         Spiel-Oberflächen
 server/worker.js      Server (Cloudflare Worker + D1): Rangliste, Freunde, Duelle, Poker-Tische, Geschenke
 js/games/mp-engine.js Poker-Engine für Freundes-Tische – steht als Kopie auch in server/worker.js
 server/sync-engine.py überträgt die Engine in den Worker (nach jeder Änderung an mp-engine.js ausführen)
 server/dev-server.rb  Lokaler Test-Server mit derselben API (führt die Poker-Engine über jsc aus)
-tests/                Logik-Tests (Browser: tests/index.html)
+tests/                Logik-Tests (Browser: tests/index.html, Terminal: jsc -m tests/cli.js)
+tests/casino-sim.js   Simulation: Wie viele Tage brauchen verschiedene Spieler für Mein Casino?
 ```
 
 Kein Build-Schritt, keine Abhängigkeiten.
@@ -96,5 +117,11 @@ Den Link zur GitHub-Pages-Seite an Freunde schicken – fertig.
   Geschenke mit einer ID „p-…“ hat ein Spieler von seinem Guthaben geschickt; der Dialog zeigt dann „Von <Name>“.
 - Serien-Rekorde, Titel, Tour-Anzahl und Sammelstücke stehen als Zähler im öffentlichen Profil (`info.c`). Der Server übernimmt
   dort bis zu 24 Zähler mit beliebigen Namen aus Buchstaben, neue Werte brauchen also keine Änderung am Worker.
+- **Preise in Mein Casino ändern**: nur in `js/casino/plan.js`. Danach `tests/casino-sim.js` laufen lassen (zeigt, nach wie vielen Tagen
+  verschiedene Spieler fertig sind) und, wenn sich die Summe ändert, dort auch `TOTAL` und den Test anpassen. Schon Gebautes bleibt gebaut.
+  Reihenfolge und Namen (IDs) der Einträge nie ändern, nur hinten ergänzen. Teil 2 kommt als weitere Abschnitte mit `part: 2` dazu.
+- Das Casino steht im Spielstand (`casino`) und zieht mit ihm auf andere Geräte um. Für Besuche liegt eine kurze Fassung (Name und Aufbau
+  als Zeichenkette, höchstens 200 Zeichen) im öffentlichen Profil (`info.casino`); der Server prüft Länge und Zeichen, die App noch einmal alles.
+- Neues Update ankündigen: Eintrag vorn in `js/news-data.js` einfügen. Der Punkt am Menü erscheint dann bei allen von allein.
 - Freundschaften liegen auf dem Server. Eine Anfrage muss angenommen werden; der eigene Freundes-Link enthält einen
   Code, mit dem man sofort befreundet ist. Entfernen gilt für beide Seiten.

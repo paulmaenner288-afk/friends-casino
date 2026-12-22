@@ -9,7 +9,9 @@ import { chipIcon, modal } from '../ui.js';
 import { toast } from '../fx.js';
 import { sfx, isMuted, setMuted } from '../audio.js';
 import { AVATARS, THEMES, BIO_MAX, avatarEl, nameEl, bioEl, titleEl, streakGrid, rewardList, souvenirShelf, achievement, profileHref } from '../profile-ui.js';
-import { REWARDS, titleNumber, topStreak, unlockedWith } from '../streaks-logic.js';
+import { CASINO_TITLE, REWARDS, titleNumber, topStreak, unlockedWith } from '../streaks-logic.js';
+import { value as casinoValue } from '../casino/logic.js';
+import { casinoPanel } from '../casino/card.js';
 import { ITEMS, itemsToMask } from '../tour-logic.js';
 
 export function mount(root) {
@@ -56,6 +58,8 @@ export function mount(root) {
         card('🃏', 'Blackjacks', fmt(s.c.blackjacks)),
         card('🎰', 'Jackpots', fmt(s.c.jackpots))),
 
+      casinoPanel(meP(), true),
+
       el('section.panel',
         el('div.panel__head', el('h2', '🔥 Serien-Rekorde'), el('span.link', 'in Folge richtig')),
         streakGrid(s.c),
@@ -96,7 +100,7 @@ export function mount(root) {
   function meP(over = {}) {
     const S = st.player();
     const pr = { ...st.profile(), ...over };
-    return { id: S.id, name: over.name ?? S.name, info: { color: over.color ?? S.color, avatar: pr.avatar, theme: pr.theme, badge: pr.badge && S.ach[pr.badge] ? pr.badge : null, bio: pr.bio, c: { ...S.stats.c, title: titleNumber(pr.title, topStreak(S.stats.c)) } } };
+    return { id: S.id, name: over.name ?? S.name, info: { color: over.color ?? S.color, avatar: pr.avatar, theme: pr.theme, badge: pr.badge && S.ach[pr.badge] ? pr.badge : null, bio: pr.bio, c: { ...S.stats.c, title: titleNumber(pr.title, topStreak(S.stats.c), st.casinoFinished()), casino: casinoValue(S.casino) } } };
   }
 
   function editProfile() {
@@ -128,7 +132,8 @@ export function mount(root) {
       ...Object.entries(THEMES).map(([k, t]) => el('button.pedit__theme', { type: 'button', disabled: !!t.need && top < t.need, title: t.need && top < t.need ? `Ab einer ${t.need}er-Serie` : t.name, dataset: { v: k }, 'aria-pressed': String(draft.theme === k), onclick: () => { draft.theme = k; pick(themes, 'theme', k); paintPreview(); sfx.click(); } }, el('i', { style: { background: `linear-gradient(135deg, ${t.a}, ${t.b})` } }), t.need && top < t.need ? `🔒 ${t.name} (${t.need}er-Serie)` : t.name)));
     const titles = el('div.pedit__badges', { role: 'group', 'aria-label': 'Titel' },
       el('button.pedit__badge', { type: 'button', dataset: { v: '' }, 'aria-pressed': String(!draft.title), onclick: () => { draft.title = null; pick(titles, 'title', ''); paintPreview(); } }, 'Keiner'),
-      ...REWARDS.map((r) => { const open = unlockedWith(top, r); return el('button.pedit__badge', { type: 'button', disabled: !open, dataset: { v: r.title }, 'aria-pressed': String(draft.title === r.title), onclick: () => { draft.title = r.title; pick(titles, 'title', r.title); paintPreview(); sfx.click(); } }, open ? r.titleName : `🔒 ${r.titleName} (${r.need}er-Serie)`); }));
+      ...REWARDS.map((r) => { const open = unlockedWith(top, r); return el('button.pedit__badge', { type: 'button', disabled: !open, dataset: { v: r.title }, 'aria-pressed': String(draft.title === r.title), onclick: () => { draft.title = r.title; pick(titles, 'title', r.title); paintPreview(); sfx.click(); } }, open ? r.titleName : `🔒 ${r.titleName} (${r.need}er-Serie)`); }),
+      el('button.pedit__badge', { type: 'button', disabled: !st.casinoFinished(), dataset: { v: CASINO_TITLE.title }, 'aria-pressed': String(draft.title === CASINO_TITLE.title), onclick: () => { draft.title = CASINO_TITLE.title; pick(titles, 'title', CASINO_TITLE.title); paintPreview(); sfx.click(); } }, st.casinoFinished() ? CASINO_TITLE.titleName : `🔒 ${CASINO_TITLE.titleName} (Mein Casino fertig)`));
     const mine = Object.keys(S.ach).map(achievement).filter(Boolean);
     const badges = mine.length
       ? el('div.pedit__badges', { role: 'group', 'aria-label': 'Lieblingsabzeichen' },

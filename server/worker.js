@@ -219,6 +219,7 @@ function cleanInfo(info) {
     bio: cleanBio(i.bio),
     achs: Array.isArray(i.achs) ? [...new Set(i.achs.filter((a) => matches(ACH_RE, a)))].slice(0, 120) : [],
     c: cleanCounters(i.c),
+    casino: cleanCasino(i.casino),
     wagered: int(i.wagered),
     won: int(i.won),
     since: int(i.since),
@@ -228,6 +229,12 @@ function cleanInfo(info) {
 function cleanBio(t) {
   if (typeof t !== 'string') return '';
   return [...t.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim()].slice(0, 60).join('');
+}
+
+/** Mein Casino für Besuche: Name und Aufbau als kurze Zeichenkette (die App prüft den Aufbau noch einmal selbst). */
+function cleanCasino(c) {
+  const n = c && matches(/^[0-9a-z]{1,200}$/, c.d) ? [...cleanBio(c.n)].slice(0, 20).join('') : '';
+  return n ? { n, d: c.d } : null;
 }
 
 function cleanCounters(c) {

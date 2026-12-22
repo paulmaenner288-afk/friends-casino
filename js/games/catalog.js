@@ -30,4 +30,10 @@ export const INFO = {
   keno: { tag: '1 bis 10 Zahlen aus 40', rtp: '95,7–96,9 % je nach Tipp-Anzahl', rule: '10 von 40 Zahlen werden gezogen. Die Gewinntabelle hängt davon ab, wie viele Zahlen du tippst und triffst.' },
   lotto: { tag: '6 aus 49 mit Sofortziehung', rtp: '94,0 %', rule: 'Ab 2 Richtigen gewinnst du, 6 Richtige zahlen 1.000.000×. Gezogen wird sofort, ohne Zusatzzahl.' },
   bingo: { tag: '75 Kugeln · bis zu 4 Karten', rtp: '96,3 %', rule: '35 von 75 Kugeln werden gezogen. Gewertet werden volle Reihen, Spalten und Diagonalen pro Karte – bis 400× für fünf Linien.' },
+  penalty: { tag: 'Ecke antippen und abziehen', rtp: '≈ 96 %', rule: 'Acht Schüsse, sechs Ecken. Je nach Gegner deckt das Tor eine, zwei oder drei Ecken ab. Jeder Treffer steigert den Faktor bis ×245; auszahlen nach jedem Tor.' },
+  safe: { tag: 'Das richtige Rad vor dem Alarm', rtp: '≈ 96 %', rule: 'Fünf Türen mit vier oder sechs Rädern, eines davon öffnet. Zwei oder drei Versuche je Tür, sonst geht der Alarm los. Auszahlen vor jeder neuen Tür.' },
+  balloon: { tag: 'Pumpen, bis es fast peng macht', rtp: '96 %', rule: 'Jeder Pumpstoß steigert den Faktor, bis ×100. Wann der Ballon platzt, steht vorher fest; die Chance auf einen Faktor ist 96 % ÷ Faktor.' },
+  diver: { tag: 'Zehn Tiefen, viele Schätze, ein Hai', rtp: '≈ 96 %', rule: 'In jeder Tiefe ein Versteck wählen: Hinter einem lauert der Hai, hinter den anderen liegen Funde von ×1,1 bis ×2. Auftauchen nach jedem Fund.' },
+  wires: { tag: 'Schnipp – oder Konfetti?', rtp: '≈ 96 %', rule: 'Acht Drähte, davon ein, zwei oder drei heiße. Faktor = 96 % ÷ Chance, so viele harmlose Drähte zu treffen. Auszahlen nach jedem Schnitt.' },
+  fishing: { tag: 'Vom Stiefel bis zur Nixe', rtp: '96 % an jeder Stelle', rule: 'Ein Wurf, ein Fang aus der Tabelle der Angelstelle. Ufer ist ruhig (bis ×20), See spannend (bis ×50), Hochsee wild (bis ×200).' },
 };
