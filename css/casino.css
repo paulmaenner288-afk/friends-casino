@@ -754,9 +754,6 @@ h1, h2, h3 { margin: 0; }
 .flip-msg b { font-family: var(--display); font-size: 26px; }
 .flip-msg.is-win b { color: var(--green); text-shadow: 0 0 14px var(--green); }
 .flip-msg.is-lose b { color: var(--red); }
-.streak { padding: 6px 16px; border-radius: 999px; background: rgba(0, 0, 0, 0.35); font-weight: 800; }
-.streak b { color: var(--gold); }
-.streak.is-hot { box-shadow: 0 0 20px rgba(255, 122, 24, 0.7); border: 2px solid var(--orange); animation: pulse 1s infinite; }
 .coinflip__controls { display: grid; gap: 18px; justify-items: center; }
 .flip-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; max-width: 380px; }
 .flip-choice__btn { padding: 18px 10px; border-radius: 18px; border: 3px solid rgba(255, 255, 255, 0.2); background: var(--panel); font-family: var(--display); font-size: 20px; transition: 0.2s; }

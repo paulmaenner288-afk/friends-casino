@@ -1,6 +1,7 @@
 // Hühnerstraße: Spur für Spur über die Straße – je weiter, desto höher der Faktor.
 
 import { el, fmt, sleep, calm } from '../util.js';
+import * as st from '../state.js';
 import * as L from './chicken-logic.js';
 import { pay, multText } from './odds.js';
 import { shell, betBox, keeper, present, affordHint, choice, sfx, toast } from './kit.js';
@@ -100,6 +101,7 @@ export function mount(root) {
       return;
     }
     game.lane = next;
+    st.note('chicken', 'lane');
     game.busy = false;
     const m = L.multiplier(game.level, game.lane);
     keep.fallback(pay(game.bet, m));

@@ -1,6 +1,8 @@
 // Dice: Unter oder über – Gewinnchance frei wählen, Faktor passt sich an.
 
 import { el, fmt, sleep, calm } from '../util.js';
+import * as st from '../state.js';
+import { diceCounts } from '../streaks-logic.js';
 import * as L from './dice-logic.js';
 import { pay, multText } from './odds.js';
 import { shell, betBox, keeper, present, autoButton, autoLoop, affordHint, historyStrip, choice, sfx, toast } from './kit.js';
@@ -22,6 +24,7 @@ export function mount(root) {
       '„Unter“: gewonnen, wenn die Zahl kleiner als deine Grenze ist. „Über“: wenn sie größer ist.',
       'Faktor = 99 % ÷ Gewinnchance (auf 4 Stellen abgerundet). Auszahlungsquote: 99 % bei jeder Chance.',
       'Gewinne werden auf ganze Chips abgerundet.',
+      'Für deine 🔥-Serie zählen nur Würfe mit höchstens 50 % Chance. Leichtere Würfe verändern sie nicht.',
     ],
   });
   const save = () => localStorage.setItem(PREF, JSON.stringify({ mode, pct }));
@@ -72,6 +75,7 @@ export function mount(root) {
     bet.lock(busy || auto.running);
     modeSel.lock(busy || auto.running);
     slider.disabled = busy || auto.running;
+    ui.streak.note(diceCounts(L.chance(mode, t)) ? null : 'Zählt nur bis 50 % Chance');
     affordHint(ui.hint, bet.value);
   }
 
@@ -88,6 +92,7 @@ export function mount(root) {
       toast(auto.running ? 'Auto-Spiel gestoppt: zu wenig Chips.' : 'Nicht genug Chips.', 'warn');
       return null;
     }
+    const step = diceCounts(L.chance(mode, t)) ? st.streakStep('dice', win ? 1 : -1) : null;
     busy = true;
     ui.offer.dismiss();
     paint();
@@ -106,6 +111,7 @@ export function mount(root) {
     marker.classList.toggle('is-win', win);
     marker.classList.add('is-on');
     hist.add(num(r), win ? 'is-win' : 'is-lose');
+    ui.streak.show(step);
     const res = keep.end(payout, { diceLong: win && L.chance(mode, t) <= 5 ? 1 : 0 });
     ui.say(win ? [el('b', 'Treffer! '), `+${fmt(payout)} Chips (${multText(m, 2)})`] : `${num(r)} – daneben.`, win ? 'win' : 'lose');
     await present(res, { offer: ui.offer, auto, say: ui.say, quiet: fast && !win });
@@ -116,5 +122,5 @@ export function mount(root) {
 
   paint();
   ui.say('Wähle Richtung und Chance – dann würfeln!');
-  return () => { alive = false; auto.stop(); keep.flush(); ui.offer.dismiss(); };
+  return () => { alive = false; auto.stop(); keep.flush(); ui.offer.dismiss(); ui.streak.destroy(); };
 }

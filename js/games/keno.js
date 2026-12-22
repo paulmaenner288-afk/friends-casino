@@ -1,6 +1,7 @@
 // Keno: bis zu 10 Zahlen aus 40 wählen, 10 werden gezogen.
 
 import { el, fmt, sleep, calm } from '../util.js';
+import * as st from '../state.js';
 import { shuffle } from '../rng.js';
 import * as L from './keno-logic.js';
 import { pay, multText } from './odds.js';
@@ -80,6 +81,7 @@ export function mount(root) {
       if (picks.includes(n)) { c.classList.add('is-hit'); sfx.chip(); } else sfx.tick();
       await sleep(fast ? 40 : 160);
     }
+    st.note('keno', 'hit', h);
     const r = keep.end(payout, { kenoBig: m >= 100 ? 1 : 0 });
     paint(h);
     ui.say(m ? [el('b', `${h} Treffer! `), `${multText(m, m < 10 ? 1 : 0)} · ${fmt(payout)} Chips`] : `${h} ${h === 1 ? 'Treffer' : 'Treffer'} – kein Gewinn.`, m > 1 ? 'win' : m ? '' : 'lose');

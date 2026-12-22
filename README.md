@@ -20,9 +20,16 @@ Dazu: 10.000 Start-Chips, tägliches Glücksrad (500–5.000), Rettungs-Chips (5
 gemeinsame Rangliste, Freundschaftsanfragen (oder sofort per Freundes-Link), Tagesvergleich, Highlights und Slot-Duelle (10 Spins, keine Chip-Übertragung),
 Poker-Tische mit Freunden (Einladung mit Buy-in, 30 s Zug-Timer), freie Einsätze, Auto-Spin (10–100 oder bis Stopp),
 Risiko nach jedem Gewinn (Rot/Schwarz ×2, Farbe ×4, Risikoleiter bis 64× – faire 100 %), „So geht’s“-Erklärung für jedes Spiel,
-Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 62 Abzeichen, Soundeffekte (stummschaltbar),
+Profil mit Statistik, eigenem Profilbild, Rahmen, Status und Lieblingsabzeichen (für alle sichtbar, mit eigener Profilseite #/spieler/…), 67 Abzeichen, Soundeffekte (stummschaltbar),
 Geräte-Übertragung (QR-Code, Teilen/AirDrop oder Link einfügen – auch in der App auf dem Home-Bildschirm) und
 Geschenke vom Casino (Chips mit persönlicher Nachricht, poppen beim nächsten Öffnen der App auf).
+
+**Serien**: Coin Flip, Hi-Lo, Roulette (einfache Chancen), Blackjack, Börse und Dice zählen, wie oft man in Folge richtig liegt –
+mit wachsender Flamme (ab 3, 5 und 10), eigenem Rekord je Spiel und dem nächsten Rekord aus der Freundesliste.
+Bei 5, 8 und 12 in Folge gibt es Flammen-Rahmen, Titel und Münz-Designs (nur Optik, keine Chips). Serien laufen nie ab.
+
+**Casino-Tour**: 5 zufällige Spiele mit je einer kleinen Aufgabe (39 zur Auswahl, alle mit kleinstem Einsatz machbar), danach eine
+Schatzkiste mit 1.000–3.000 Chips und manchmal einem von 12 Sammelstücken. Chips höchstens dreimal am Tag, Pause jederzeit möglich.
 
 Alle Zufallsergebnisse kommen aus `crypto.getRandomValues` (ohne Verzerrung), Karten werden per Fisher-Yates gemischt.
 Die Animationen zeigen nur das schon feststehende Ergebnis.
@@ -33,7 +40,10 @@ Die Animationen zeigen nur das schon feststehende Ergebnis.
 index.html            Einstieg (alles in einer App, Hash-Routing: #/slots, #/poker …)
 css/casino.css        Design
 css/themes.css        Eigene Welt je Automat (Kulisse, Gehäuse, Freispiel-Modus)
+css/play.css          Serien und Casino-Tour
 js/                   App, Zustand, Sound, Effekte, Bonus, Rangliste
+js/streaks-logic.js   Serien: Regeln, Flammen-Stufen, Belohnungen (Anzeige: js/streaks.js, js/flame.js)
+js/tour-logic.js      Casino-Tour: Aufgaben, Sammelstücke, Schatzkiste (Spielstand: js/tour-state.js, Anzeige: js/tour.js)
 js/games/*-logic.js   Spielregeln ohne Oberfläche (getestet)
 js/games/*.js         Spiel-Oberflächen
 server/worker.js      Server (Cloudflare Worker + D1): Rangliste, Freunde, Duelle, Poker-Tische, Geschenke
@@ -84,5 +94,7 @@ Den Link zur GitHub-Pages-Seite an Freunde schicken – fertig.
   Beim nächsten Öffnen holt die App offene Geschenke ab. Der Server löst jedes Geschenk genau einmal ein
   (`redeemed` wird nur gesetzt, wenn es noch leer ist), erst danach gibt es die Chips und den Dialog mit der Nachricht.
   Geschenke mit einer ID „p-…“ hat ein Spieler von seinem Guthaben geschickt; der Dialog zeigt dann „Von <Name>“.
+- Serien-Rekorde, Titel, Tour-Anzahl und Sammelstücke stehen als Zähler im öffentlichen Profil (`info.c`). Der Server übernimmt
+  dort bis zu 24 Zähler mit beliebigen Namen aus Buchstaben, neue Werte brauchen also keine Änderung am Worker.
 - Freundschaften liegen auf dem Server. Eine Anfrage muss angenommen werden; der eigene Freundes-Link enthält einen
   Code, mit dem man sofort befreundet ist. Entfernen gilt für beide Seiten.

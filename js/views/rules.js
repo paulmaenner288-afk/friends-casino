@@ -7,6 +7,8 @@ import { GAMBLE_CAP } from '../games/gamble-logic.js';
 import { INFO } from '../games/catalog.js';
 import { GAMES, CATEGORIES, maxBet } from '../state.js';
 import { HOWTO, howtoBody } from '../howto.js';
+import { REWARDS } from '../streaks-logic.js';
+import { TASKS, ITEMS, PAID_PER_DAY, CHEST_MIN, CHEST_MAX, ITEM_PCT } from '../tour-logic.js';
 
 export function mount(root) {
   const fmtN = (n) => n.toLocaleString('de-DE');
@@ -39,6 +41,24 @@ export function mount(root) {
       el('h2', 'Auszahlungsquoten'),
       el('div.rules-table', rows.map(([g, q, d]) => el('div.rules-row', el('b', g), el('span.rules-q', q), el('p', d))))),
     el('section.panel',
+      el('h2', '🔥 Serien'),
+      el('ul.rules-list',
+        el('li', 'Coin Flip, Hi-Lo, Roulette, Blackjack, Börse und Dice zählen, wie oft du in Folge richtig liegst. Jedes Spiel hat seine eigene Serie und seinen eigenen Rekord.'),
+        el('li', 'Gewonnen zählt +1, verloren setzt die Serie auf 0, unentschieden ändert nichts.'),
+        el('li', 'Damit die Rekorde vergleichbar sind, zählen beim Dice nur Würfe mit höchstens 50 % Chance und beim Hi-Lo nur Tipps mit höchstens 60 %. Beim Roulette zählt eine Runde mit genau einer Wette auf Rot/Schwarz, Gerade/Ungerade oder 1–18/19–36. Alles andere lässt die Serie, wie sie ist.'),
+        el('li', 'Beim Blackjack zählt die ganze Runde: Bekommst du mehr zurück, als du gesetzt hast, ist sie gewonnen.'),
+        el('li', 'Serien laufen nie ab. Du kannst jederzeit aufhören und Tage später weitermachen.'),
+        el('li', 'Eine Serie ist reiner Zufall: Sie ändert keine Gewinnchance und bringt keine Chips. Fünfmal in Folge klappt beim Münzwurf in 1 von 32 Fällen, zwölfmal in 1 von 4.096.'),
+        el('li', `Belohnungen sind nur Optik: ${REWARDS.map((r) => `ab ${r.need} in Folge der Rahmen „${r.frameName}“, der Titel „${r.titleName}“ und die ${r.coinName}`).join('; ')}.`))),
+    el('section.panel',
+      el('h2', '🧭 Casino-Tour'),
+      el('ul.rules-list',
+        el('li', `Eine Tour führt dich durch 5 zufällige Spiele mit je einer kleinen Aufgabe. Es gibt ${TASKS.length} Aufgaben, und jede klappt auch mit dem kleinsten Einsatz. Die Reihenfolge ist egal.`),
+        el('li', 'Du kannst jederzeit aufhören und später weitermachen. Eine Aufgabe pro Tour darfst du tauschen.'),
+        el('li', `Am Ende wartet eine Schatzkiste mit ${fmtN(CHEST_MIN)} bis ${fmtN(CHEST_MAX)} Chips (in Hunderterschritten, jeder Betrag gleich wahrscheinlich). Mit ${ITEM_PCT} % Chance liegt eines von ${ITEMS.length} Sammelstücken fürs Profil dabei – immer eines, das dir noch fehlt.`),
+        el('li', `Chips und Sammelstücke gibt es für höchstens ${PAID_PER_DAY} Touren am Tag, weitere Touren sind nur zum Spaß.`),
+        el('li', 'Die Einsätze in den Spielen sind ganz normale Einsätze mit den üblichen Gewinnchancen.'))),
+    el('section.panel',
       el('h2', 'Freispiele'),
       el('ul.rules-list',
         el('li', '3 oder mehr Scatter-Symbole irgendwo auf den Walzen bringen 10 Freispiele mit dem Einsatz, der sie ausgelöst hat.'),
@@ -60,6 +80,7 @@ export function mount(root) {
       el('ul.rules-list',
         el('li', 'Start mit 10.000 Chips.'),
         el('li', 'Einmal am Tag: Glücksrad mit 500 bis 5.000 Chips (jedes Feld gleich wahrscheinlich).'),
+        el('li', `Casino-Tour: Schatzkiste mit ${fmtN(CHEST_MIN)} bis ${fmtN(CHEST_MAX)} Chips, höchstens ${PAID_PER_DAY}-mal am Tag.`),
         el('li', 'Unter 100 Chips? Alle 30 Minuten gibt es 5.000 Rettungs-Chips.'),
         el('li', 'Chips sind reine Spielwährung: Sie können nicht gekauft, verkauft oder ausgezahlt werden.'))),
   );

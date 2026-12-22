@@ -7,7 +7,7 @@ import { ACHIEVEMENTS } from '../achievements.js';
 import { MACHINES } from '../games/slot-machines.js';
 import { fetchFriends } from '../sync.js';
 import { chipIcon } from '../ui.js';
-import { avatarEl, nameEl, bioEl, THEMES, themeOf, achievement } from '../profile-ui.js';
+import { avatarEl, nameEl, bioEl, titleEl, streakGrid, souvenirShelf, THEMES, themeOf, achievement } from '../profile-ui.js';
 import { sendFriendRequest, socialState } from './friends.js';
 
 const gameLabel = (k) => (st.GAMES[k] ? `${st.GAMES[k].icon} ${st.GAMES[k].name}` : MACHINES[k] ? `🎰 ${MACHINES[k].name}` : '–');
@@ -48,6 +48,7 @@ export function playerView(p, { me = false } = {}) {
       avatarEl(p, '.avatar--xl'),
       el('div.profile-head__who',
         nameEl(p, 'h1'),
+        titleEl(p),
         bioEl(p, '.pbio--lg'),
         el('p.muted', [i.since ? `Im Casino seit ${new Date(i.since).toLocaleDateString('de-DE', { month: 'long', year: 'numeric' })}` : null, me ? 'das bist du' : `aktiv ${ago(p.updated || 0)}`].filter(Boolean).join(' · ')),
         fav ? el('p.pview__fav', el('span', fav.icon), ` Lieblingsabzeichen: ${fav.name}`) : null),
@@ -65,6 +66,14 @@ export function playerView(p, { me = false } = {}) {
       i.machine && MACHINES[i.machine] ? card('🎰', 'Lieblingsautomat', MACHINES[i.machine].name) : null,
       i.wagered ? card('🪙', 'Gesamteinsatz', fmtShort(i.wagered)) : null,
       i.won ? card('💸', 'Gesamt ausgezahlt', fmtShort(i.won)) : null),
+
+    el('section.panel',
+      el('div.panel__head', el('h2', '🔥 Serien-Rekorde'), el('span.link', 'in Folge richtig')),
+      streakGrid(c)),
+
+    c.tours ? el('section.panel',
+      el('div.panel__head', el('h2', '🧭 Casino-Tour'), el('span.link', `${fmt(c.tours)} ${c.tours === 1 ? 'Tour' : 'Touren'} geschafft`)),
+      souvenirShelf(c.souv) || el('p.muted', 'Noch kein Sammelstück gefunden.')) : null,
 
     el('section.panel',
       el('div.panel__head', el('h2', '♠️ Poker')),

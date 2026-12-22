@@ -1,6 +1,7 @@
 // Mines: Felder aufdecken, Minen meiden, jederzeit auszahlen lassen.
 
 import { el, fmt, sleep } from '../util.js';
+import * as st from '../state.js';
 import { randInt } from '../rng.js';
 import * as L from './mines-logic.js';
 import { pay, multText } from './odds.js';
@@ -85,6 +86,7 @@ export function mount(root) {
       return;
     }
     game.open.add(i);
+    st.note('mines', 'gem');
     t.className = 'mtile is-gem';
     t.querySelector('.mtile__in').textContent = '💎';
     sfx.chip();
@@ -109,6 +111,7 @@ export function mount(root) {
     const payout = pay(game.bet, m);
     game.over = true;
     game.won = payout;
+    if (k() >= 2) st.note('mines', 'cash');
     showAll();
     const r = keep.end(payout, { minesDeep: k() >= 10 ? 1 : 0 });
     ui.say([el('b', `${multText(m)}! `), `${fmt(payout)} Chips ausgezahlt.`], 'win');

@@ -23,7 +23,6 @@ export function mount(root) {
   let mode = pref.mode === 'line' ? 'line' : 'candles';
   let alive = true;
   let run = null; // laufende Runde
-  let streak = 0;
   const keep = keeper('stocks');
 
   // Je Aktie: Kursverlauf und Markt (nur Optik zwischen den Runden).
@@ -114,7 +113,7 @@ export function mount(root) {
     const base = run ? run.res.entry : b.open;
     const ch = L.changePct(base, p);
     change.className = `stx-change ${ch >= 0 ? 'is-up' : 'is-down'}`;
-    change.textContent = `${pctText(ch)}${run ? ' seit Einstieg' : ''}`;
+    change.replaceChildren(pctText(ch), run ? el('span.stx-since', ' seit Einstieg') : '');
   }
 
   function showNews(n) {
@@ -143,7 +142,9 @@ export function mount(root) {
     const b = book(stockId);
     const P = b.prices;
     const narrow = W < 520;
-    const padR = narrow ? 58 : 72; const padB = 22; const padT = narrow ? 62 : 58; const padL = 6;
+    const low = H < 140; // wenig Höhe (Handy mit Adressleiste): Name weg (steht im Reiter), mehr Platz für die Kurve
+    chart.classList.toggle('is-low', low);
+    const padR = narrow ? 58 : 72; const padB = 22; const padT = low ? 38 : narrow ? 62 : 58; const padL = 6;
     const cw = W - padR - padL; const ch = H - padT - padB;
     // Sichtfenster in Kursen
     let from; let to; let now = P.length - 1 + (partial ? partial.f : 0);
@@ -255,7 +256,7 @@ export function mount(root) {
       ctx.beginPath(); ctx.moveTo(x1, padT - 6); ctx.lineTo(x1, padT + ch); ctx.stroke();
       ctx.setLineDash([]);
       ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.fillStyle = '#fff';
-      ctx.fillText('🏁 Ende', Math.min(x1, padL + cw - 24), padT - 10);
+      if (!low) ctx.fillText('🏁 Ende', Math.min(x1, padL + cw - 24), padT - 10);
       tag(padL + cw, ye, priceText(run.res.entry), GOLD, '#3a1600');
     }
     // Aktueller Kurs: Punkt + Marke an der Achse
@@ -308,6 +309,7 @@ export function mount(root) {
     const payout = win ? pay(stake, L.MULT) : 0;
     const extra = win ? { stockWins: 1, ...(secs >= 60 ? { stockLong: 1 } : {}) } : {};
     if (!keep.begin(stake, payout, extra)) { sfx.error(); toast('Nicht genug Chips.', 'warn'); return; }
+    const step = st.streakStep('stocks', win ? 1 : -1);
     ui.offer.dismiss();
     sfx.spinStart();
     b.prices[b.prices.length - 1] = res.entry;
@@ -348,8 +350,7 @@ export function mount(root) {
     b.m.p = res.exit;
     const diff = L.changePct(res.entry, res.exit);
     const r = keep.end(payout, extra);
-    streak = win ? streak + 1 : 0;
-    if (streak) st.maxCounter('stockBest', streak);
+    ui.streak.show(step);
     hist.add(`${res.up ? '▲' : '▼'} ${pctText(diff)}`, win ? 'is-win' : 'is-lose');
     countdown.textContent = win ? 'Richtig!' : 'Daneben';
     countdown.className = `stx-count is-on ${win ? 'is-win' : 'is-lose'}`;
@@ -369,5 +370,5 @@ export function mount(root) {
   paint();
   requestAnimationFrame(() => { size(); draw(); });
   ui.say('Aktie wählen, Laufzeit einstellen – dann tippen: steigt oder fällt der Kurs?');
-  return () => { alive = false; clearInterval(idle); ro.disconnect(); keep.flush(); ui.offer.dismiss(); };
+  return () => { alive = false; clearInterval(idle); ro.disconnect(); keep.flush(); ui.offer.dismiss(); ui.streak.destroy(); };
 }

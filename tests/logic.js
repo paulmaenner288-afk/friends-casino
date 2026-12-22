@@ -14,6 +14,7 @@ import { v15Tests } from './v15.js';
 import { v151Tests } from './v151.js';
 import { v160Tests } from './v160.js';
 import { v161Tests } from './v161.js';
+import { v180Tests } from './v180.js';
 
 export function runTests(report) {
   let pass = 0;
@@ -318,6 +319,7 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
   v151Tests(t);
   v160Tests(t);
   v161Tests(t);
+  v180Tests(t);
 
   return { pass, fail };
 }

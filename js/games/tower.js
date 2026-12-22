@@ -1,6 +1,7 @@
 // Tower: Stockwerk für Stockwerk nach oben – hinter manchen Türen lauert eine Falle.
 
 import { el, fmt, sleep } from '../util.js';
+import * as st from '../state.js';
 import * as L from './tower-logic.js';
 import { pay, multText } from './odds.js';
 import { shell, betBox, keeper, present, affordHint, choice, sfx, toast } from './kit.js';
@@ -96,6 +97,7 @@ export function mount(root) {
     }
     sfx.chip();
     game.floor++;
+    st.note('tower', 'floor');
     const m = L.multiplier(game.level, game.floor);
     keep.fallback(pay(game.bet, m));
     ui.say([el('b', `Etage ${game.floor} geschafft! `), multText(m)], 'win');

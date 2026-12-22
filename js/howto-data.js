@@ -13,6 +13,7 @@ export const HOWTO = {
     goal: 'Näher an 21 Punkte kommen als der Dealer – ohne über 21 zu gehen.',
     steps: ['Einsatz setzen, du und der Dealer bekommen je zwei Karten.', 'Zahlenkarten zählen ihren Wert, Bube/Dame/König 10, das Ass 1 oder 11.', 'Karte ziehen (Hit) oder stehen bleiben (Stand). Double = Einsatz verdoppeln und genau eine Karte. Split = ein Paar in zwei Hände teilen.', 'Der Dealer zieht bis 16 und bleibt ab 17 stehen.'],
     example: 'Du hast 19, der Dealer endet mit 18 → du bekommst deinen Einsatz doppelt zurück. Ass + Zehn zu Beginn ist Blackjack und zahlt 3:2.',
+    streak: 'Jede gewonnene Runde zählt +1, eine verlorene setzt die Serie auf 0, Unentschieden ändert nichts. Nach einem Split zählt die ganze Runde.',
   },
   poker: {
     goal: 'Mit den besten 5 Karten aus deinen 2 eigenen und 5 Gemeinschaftskarten den Pot gewinnen – oder alle anderen zum Aussteigen bringen.',
@@ -23,6 +24,7 @@ export const HOWTO = {
     goal: 'Vorhersagen, in welchem Feld die Kugel landet.',
     steps: ['Chips auf Zahlen oder Felder legen: einzelne Zahl, Rot/Schwarz, Gerade/Ungerade, 1–18/19–36, Dutzend oder Kolonne.', 'Drehen – die Kugel fällt in eine der 37 Zahlen (0 bis 36).', 'Jede Wette, die die Zahl enthält, gewinnt.'],
     example: '100 auf Rot, die Kugel fällt auf 23 (rot) → +100. 10 auf die 7 und die 7 fällt → 35:1, also +350.',
+    streak: 'Setz genau eine Wette auf Rot/Schwarz, Gerade/Ungerade oder 1–18/19–36: gewonnen +1, verloren zurück auf 0. Andere Runden zählen nicht.',
   },
   scratch: {
     goal: 'Drei gleiche Symbole freirubbeln.',
@@ -33,6 +35,7 @@ export const HOWTO = {
     goal: 'Richtig raten, ob Kopf oder Zahl fällt.',
     steps: ['Einsatz wählen.', 'Kopf oder Zahl antippen – die Münze wird geworfen.', 'Richtig geraten verdoppelt den Einsatz.'],
     example: '200 auf Kopf, es fällt Kopf → du bekommst 400 zurück (+200).',
+    streak: 'Jeder richtige Wurf in Folge zählt +1, ein falscher setzt die Serie auf 0.',
   },
   baccarat: {
     goal: 'Tippen, ob Spieler oder Bank näher an 9 Punkte kommt.',
@@ -68,6 +71,7 @@ export const HOWTO = {
     goal: 'Richtig tippen, ob die nächste Karte höher oder tiefer ist – und rechtzeitig auszahlen.',
     steps: ['Einsatz setzen, eine Karte liegt offen.', 'Höher oder Tiefer tippen. Seltene Tipps zahlen mehr.', 'Jeder Treffer erhöht den Gewinn. Auszahlen, bevor ein Fehler alles kostet.'],
     example: 'Auf eine 3 tippst du „höher“ (sehr wahrscheinlich, kleiner Faktor), dann auf einen König „tiefer“ → Gewinn wächst, dann auszahlen.',
+    streak: 'Jeder richtige Tipp zählt +1, ein falscher setzt die Serie auf 0. Es zählen nur Tipps mit höchstens 60 % Chance (mit 🔥 markiert).',
   },
   war: {
     goal: 'Eine höhere Karte als der Dealer bekommen.',
@@ -113,6 +117,7 @@ export const HOWTO = {
     goal: 'Eine Zufallszahl von 0 bis 99,99 soll unter (oder über) deiner Grenze liegen.',
     steps: ['Mit dem Regler die Grenze und die Richtung wählen – das bestimmt Chance und Faktor.', 'Würfeln.', 'Liegt die Zahl auf der richtigen Seite, gewinnst du Einsatz × Faktor.'],
     example: 'Unter 50 → Chance 50 %, Faktor 1,98. Es fällt 31,07 → 100 werden zu 198.',
+    streak: 'Jeder gewonnene Wurf zählt +1, ein verlorener setzt die Serie auf 0. Es zählen nur Würfe mit höchstens 50 % Chance.',
   },
   limbo: {
     goal: 'Der gezogene Multiplikator soll mindestens so hoch sein wie dein Ziel.',
@@ -123,6 +128,7 @@ export const HOWTO = {
     goal: 'Richtig tippen, ob der Aktienkurs am Ende höher oder tiefer steht als beim Start.',
     steps: ['Oben eine Aktie wählen und unten deinen Einsatz.', 'Laufzeit wählen: 10, 30 oder 60 Sekunden.', 'Auf „▲ Steigt“ oder „▼ Fällt“ tippen – die Runde startet sofort, die goldene Linie zeigt deinen Einstiegskurs.', 'Am Ende zählt nur der Schlusskurs: Liegt er auf deiner Seite der goldenen Linie, bekommst du das 1,94-Fache.'],
     example: '100 Chips auf „Steigt“, Einstieg 184,20, Schluss nach 30 s bei 185,05 → du bekommst 194 Chips.',
+    streak: 'Jeder richtige Tipp zählt +1, ein falscher setzt die Serie auf 0.',
   },
   crash: {
     goal: 'Aussteigen, bevor die Kurve abstürzt.',

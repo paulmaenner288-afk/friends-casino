@@ -55,6 +55,8 @@ import * as friends from './views/friends.js';
 import * as admin from './views/admin.js';
 import * as player from './views/player.js';
 import { attachHowto } from './howto.js';
+import { mountTourBar } from './tour.js';
+import { initTour } from './tour-state.js';
 
 const ROUTES = {
   '': lobby, slots, blackjack, poker, roulette, rubbellos: scratch, coinflip, rangliste: leaderboard, profil: profile, regeln: rules,
@@ -69,6 +71,7 @@ Object.assign(ROUTES, {
 
 let current = null; // { unmount, guard }
 let currentPath = null;
+let offTourBar = null;
 let lastHash = location.hash;
 let ignoreHash = false;
 const view = $('#view');
@@ -118,6 +121,7 @@ async function route() {
     try { current.unmount(); } catch (e) { console.error(e); }
   }
   current = null;
+  if (offTourBar) { offTourBar(); offTourBar = null; }
   st.releaseAll();
   view.replaceChildren();
   view.className = `view view--${target || 'lobby'}`;
@@ -129,6 +133,7 @@ async function route() {
     const r = mod.mount(view, rest);
     current = typeof r === 'function' ? { unmount: r } : r || null;
     // „So geht's“-Knopf im Spielkopf (beim ersten Besuch eines Spiels öffnet er sich einmal von selbst).
+    if (target) offTourBar = mountTourBar(view, target);
     attachHowto(view, target, { auto: target !== 'pokertisch' && !st.feature() });
   } catch (e) {
     console.error(e);
@@ -286,6 +291,7 @@ function returnPokerStack() {
 function start() {
   injectDefs();
   st.load();
+  initTour();
   initHeader();
   if (st.registered()) {
     returnPokerStack();
@@ -306,6 +312,7 @@ function start() {
   }
   st.on('stats', () => announce(checkAchievements()));
   st.on('friends', () => announce(checkAchievements()));
+  st.on('chest', () => announce(checkAchievements())); // Tour-Abzeichen erst, wenn die Kiste offen ist
   onSync((s) => {
     if (s === 'name-taken') toast('Dein Spielername ist schon vergeben. Bitte ändere ihn im Profil.', 'warn', 6000);
   });

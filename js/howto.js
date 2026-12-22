@@ -16,7 +16,8 @@ export function howtoBody(key) {
     el('p.howto__goal', el('b', '🎯 Ziel: '), h.goal),
     el('h3.howto__h', 'So läuft es ab'),
     el('ol.howto__steps', h.steps.map((s) => el('li', s))),
-    el('p.howto__ex', el('b', '💡 Beispiel: '), h.example));
+    el('p.howto__ex', el('b', '💡 Beispiel: '), h.example),
+    h.streak ? el('p.howto__ex.howto__ex--streak', el('b', '🔥 Serie: '), h.streak) : null);
 }
 
 export function openHowto(key) {

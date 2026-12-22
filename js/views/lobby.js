@@ -9,6 +9,7 @@ import { symSvg } from '../symbols.js';
 import { logoEl, chipIcon } from '../ui.js';
 import { openDailyWheel, claimRescueFlow } from '../bonus.js';
 import { sfx } from '../audio.js';
+import { tourCard } from '../tour.js';
 import { INFO } from '../games/catalog.js';
 import { MACHINES, MACHINE_ORDER } from '../games/slots-logic.js';
 
@@ -222,11 +223,13 @@ export function mount(root) {
     mini.replaceChildren(el('li.mini-board__loading', 'Rangliste gerade nicht erreichbar – dein Stand wird später übertragen.'));
   });
 
-  root.append(hero, bonus, el('div.lobby-grid', games, side));
+  const tour = tourCard();
+  root.append(hero, bonus, tour.el, el('div.lobby-grid', games, side));
 
   return () => {
     timers.forEach(clearInterval);
     offChips();
     offStats();
+    tour.destroy();
   };
 }

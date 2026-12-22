@@ -1,6 +1,7 @@
 // Abzeichen: werden nach jeder Runde geprüft.
 
 import * as st from './state.js';
+import { ITEMS } from './tour-logic.js';
 
 const GAME_COUNT = Object.keys(st.GAMES).length;
 const played = (s) => Object.keys(st.GAMES).filter((k) => (s.stats.rounds[k] || 0) > 0).length;
@@ -71,6 +72,12 @@ export const ACHIEVEMENTS = [
   once('mptable', '👥', 'Pokerrunde', 'Setz dich mit Freunden an einen Poker-Tisch.', 'mpTables'),
   once('mppot', '🤑', 'Freunde abgezockt', 'Gewinne einen Pot gegen deine Freunde.', 'mpPots'),
   { id: 'mphands', icon: '🍻', name: 'Stammtisch', desc: 'Spiel 100 Hände Poker mit Freunden.', test: (s) => c(s, 'mpHands') >= 100, progress: (s) => [c(s, 'mpHands'), 100] },
+  // ---- Casino-Tour
+  { id: 'tour', icon: '🧭', name: 'Auf Tour', desc: 'Schließ deine erste Casino-Tour ab.', test: (s) => s.tours.n >= 1 },
+  { id: 'tour10', icon: '🚌', name: 'Reiseleiter', desc: 'Schließ 10 Casino-Touren ab.', test: (s) => s.tours.n >= 10, progress: (s) => [s.tours.n, 10] },
+  { id: 'tour25', icon: '🌍', name: 'Weltenbummler', desc: 'Schließ 25 Casino-Touren ab.', test: (s) => s.tours.n >= 25, progress: (s) => [s.tours.n, 25] },
+  { id: 'souv5', icon: '🧳', name: 'Kofferpacker', desc: 'Finde 5 verschiedene Sammelstücke in Schatzkisten.', test: (s) => s.tours.items.length >= 5, progress: (s) => [s.tours.items.length, 5] },
+  { id: 'souvall', icon: '🏛️', name: 'Kleines Museum', desc: `Finde alle ${ITEMS.length} Sammelstücke.`, test: (s) => s.tours.items.length >= ITEMS.length, progress: (s) => [s.tours.items.length, ITEMS.length] },
 ];
 
 /** Neue Abzeichen freischalten → Liste der neuen. */

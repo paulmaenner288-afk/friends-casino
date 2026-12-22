@@ -11,6 +11,7 @@ const TABLE_CHIPS = [10, 50, 100, 500, 1000, 10000, 100000];
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
+import { streakPanel } from '../streaks.js';
 import * as bj from './blackjack-logic.js';
 
 const SAVE_KEY = 'friendsCasino.bj';
@@ -27,6 +28,8 @@ function credit(r, hold) {
   if (r.credited) return 0;
   r.credited = true;
   if (r.payout) st.give(r.payout, { hold });
+  // Serie: Es zählt die ganze Runde (auch nach Split und Double): mehr zurück als gesetzt = gewonnen.
+  const step = st.streakStep('blackjack', Math.sign(r.payout - r.staked));
   const wins = r.hands.filter((h) => h.result === 'win' || h.result === 'blackjack');
   st.round('blackjack', r.staked, r.payout, {
     blackjacks: r.hands.filter((h) => h.result === 'blackjack').length,
@@ -36,6 +39,7 @@ function credit(r, hold) {
   });
   saveShoe(r.shoe);
   clearRound();
+  r.step = step;
   return r.payout;
 }
 
@@ -77,10 +81,11 @@ export function mount(root) {
   const controls = el('div.table-controls');
   const hint = el('div');
   const offer = offerSpot('blackjack');
+  const streak = streakPanel('blackjack');
   // Tisch und Bedienung passen zusammen in die Bildschirmhöhe (iPad, Handy, Desktop).
   root.classList.add('view--fit');
   root.append(gameHeader('Blackjack', 'Klassische Regeln · 6 Decks · Blackjack zahlt 3:2'),
-    el('div.gx.gx--bj', el('div.bj-stage', table), el('div.gx__under', offer.el, hint), el('div.gx__bar.bj-bar', controls)),
+    el('div.gx.gx--bj', streak.el, el('div.bj-stage', table), el('div.gx__under', offer.el, hint), el('div.gx__bar.bj-bar', controls)),
     el('details.paytable.gx__rules', el('summary', '📋 Regeln'), el('ul.rules-list',
       el('li', 'Ziel: näher an 21 als der Dealer, ohne darüber zu kommen. Bildkarten zählen 10, Asse 1 oder 11.'),
       el('li', 'Blackjack (Ass + Zehnerwert mit den ersten zwei Karten) zahlt 3:2, normale Gewinne 1:1.'),
@@ -332,6 +337,7 @@ export function mount(root) {
     renderHands();
     const d = bj.handValue(r.dealer).total;
     const net = payout - staked;
+    streak.show(r.step);
     const playerBJ = r.hands.some((h) => h.result === 'blackjack');
     if (r.dealer.length === 2 && d === 21) say('Dealer hat Blackjack!', 'is-bad');
     else if (playerBJ) say('BLACKJACK! Zahlt 3:2', 'is-good');
@@ -389,6 +395,7 @@ export function mount(root) {
   return () => {
     alive = false;
     offer.dismiss();
+    streak.destroy();
     document.removeEventListener('keydown', onKey);
     if (r && r.phase === 'dealer') {
       bj.playDealer(r);

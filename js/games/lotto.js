@@ -1,6 +1,7 @@
 // Lotto 6 aus 49: Tippschein ausfüllen, Ziehung ansehen.
 
 import { el, fmt, sleep, calm } from '../util.js';
+import * as st from '../state.js';
 import * as L from './lotto-logic.js';
 import { shell, betBox, keeper, present, autoButton, autoLoop, affordHint, sfx, toast } from './kit.js';
 
@@ -87,6 +88,7 @@ export function mount(root) {
     ui.stage.querySelector('.lotto-drum').classList.remove('is-spinning');
     const p = pays.querySelector(`.lotto-pay[data-k="${k}"]`);
     if (p) p.classList.add('is-on');
+    st.note('lotto', 'hit', k);
     const r = keep.end(payout, { lottoFour: k >= 4 ? 1 : 0 });
     ui.say(m ? [el('b', `${k} Richtige! `), `${fmt(payout)} Chips`] : `${k} Richtige – leider kein Gewinn.`, m > 1 ? 'win' : m ? '' : 'lose');
     await present(r, { offer: ui.offer, auto, say: ui.say, quiet: fast && m < 10 });

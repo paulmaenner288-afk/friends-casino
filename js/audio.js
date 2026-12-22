@@ -225,6 +225,23 @@ export const sfx = {
   coinLand() { tone(1300, 0.15, { type: 'triangle', vol: 0.15 }); tone(2100, 0.25, { type: 'sine', vol: 0.08, at: 0.04 }); },
   scratch() { noise(0.07, { vol: 0.08, freq: 4500, q: 0.7 }); },
   achievement() { ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => tone(NOTES[n], 0.3, { type: 'sine', vol: 0.15, at: i * 0.1 })); },
+  /** Serie: je länger, desto höher und voller (ab 3 zwei Töne, ab 5 drei, ab 10 vier). */
+  streak(n) {
+    const base = hz(12 + Math.min(n, 14));
+    const notes = n >= 10 ? [0, 4, 7, 12] : n >= 5 ? [0, 4, 7] : [0, 7];
+    notes.forEach((s, i) => tone(base * 2 ** (s / 12), 0.22, { type: 'triangle', vol: 0.13, at: i * 0.07 }));
+    noise(0.3, { vol: 0.05, freq: 700, q: 0.7, sweep: 2600 });
+  },
+  record() {
+    ['G5', 'C6', 'E6', 'G6'].forEach((n, i) => tone(NOTES[n], 0.24, { type: 'triangle', vol: 0.15, at: i * 0.08 }));
+    tone(NOTES.C6, 0.6, { type: 'sine', vol: 0.1, at: 0.34 });
+    tone(NOTES.E6, 0.6, { type: 'sine', vol: 0.08, at: 0.34 });
+  },
+  taskDone() { ['E5', 'G5', 'C6'].forEach((n, i) => tone(NOTES[n], 0.22, { type: 'sine', vol: 0.16, at: i * 0.09 })); },
+  chest() {
+    for (let i = 0; i < 3; i++) { tone(130 + i * 12, 0.1, { type: 'sine', vol: 0.3, at: i * 0.18, slide: 80 }); noise(0.05, { vol: 0.12, freq: 800, q: 2, at: i * 0.18 }); }
+    ['C5', 'E5', 'G5', 'C6', 'E6'].forEach((n, i) => tone(NOTES[n], 0.35, { type: 'triangle', vol: 0.14, at: 0.62 + i * 0.07 }));
+  },
   whoosh() { noise(0.4, { vol: 0.2, freq: 400, q: 0.7, sweep: 3000 }); },
   error() { tone(200, 0.15, { type: 'square', vol: 0.06 }); },
   fold() { noise(0.15, { vol: 0.2, freq: 1200, q: 0.6, sweep: 400 }); },

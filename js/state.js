@@ -3,6 +3,8 @@
 
 import { randomId } from './rng.js';
 import { localDay } from './util.js';
+import { STREAK_COUNTERS, STREAK_RECORDS, applyStep, cleanStreaks, titleNumber, topStreak } from './streaks-logic.js';
+import { cleanTour, cleanTours, itemsToMask } from './tour-logic.js';
 
 const KEY = 'friendsCasino.v1';
 
@@ -62,13 +64,14 @@ export const maxBet = (game) => (GAMES[game] && GAMES[game].max) || 1000000;
 export const COLORS = ['#ff2bd6', '#ffd23f', '#2de2e6', '#39ff88', '#ff7a18', '#b46bff', '#ff3864', '#00b3ff'];
 
 const COUNTERS = ['blackjacks', 'jackpots', 'bigWins', 'megaWins', 'splitBoth', 'doubleWins', 'pokerPots', 'allinWins',
-  'foldWins', 'monster', 'straightUp', 'scratchTop', 'flipStreak', 'flipBest', 'rescues', 'highBets',
+  'foldWins', 'monster', 'straightUp', 'scratchTop', 'rescues', 'highBets',
   'freeSpins', 'fsUpgrades', 'fsBest', 'gambles', 'gambleWins', 'ladderTop', 'cardStreak', 'cardBest',
   'duelsPlayed', 'duelsWon', 'duelsLost',
   'bacNatural', 'crapsPoint', 'sicboTriple', 'kenoBig', 'plinkoEdge', 'crashHigh', 'minesDeep', 'hiloBest',
   'diceLong', 'limboHigh', 'vpQuads', 'vpRoyal', 'wheelTop', 'warWins', 'dtTie', 'rdTrips', 'tcpStraight',
   'towerTop', 'horseLong', 'lottoFour', 'bingoTriple', 'csFlush', 'pgWins', 'lirFull', 'abFirst',
-  'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables', 'stockWins', 'stockLong', 'stockBest'];
+  'calTriple', 'pushGold', 'chickenAll', 'mpHands', 'mpPots', 'mpTables', 'stockWins', 'stockLong',
+  ...STREAK_COUNTERS];
 
 export const ID_RE = /^[a-z0-9]{8,40}$/;
 const NEWS_MAX = 8;
@@ -108,6 +111,7 @@ export function normalize(raw) {
   s.stats.rounds = { ...base.rounds, ...(s.stats.rounds || {}) };
   s.stats.wins = { ...base.wins, ...(s.stats.wins || {}) };
   s.stats.c = { ...base.c, ...(s.stats.c || {}) };
+  s.streakFrom = cleanStreaks(s.stats.c, s.streakFrom);
   s.stats.biggest = { ...base.biggest, ...(s.stats.biggest || {}) };
   s.stats.machines = { ...(s.stats.machines || {}) };
   s.friends = [...new Set((Array.isArray(s.friends) ? s.friends : []).filter((x) => typeof x === 'string' && ID_RE.test(x)))].slice(0, 200);
@@ -126,6 +130,8 @@ export function normalize(raw) {
   s.lastRescue ||= 0;
   s.created ||= Date.now();
   s.rev = Number.isFinite(s.rev) && s.rev > 0 ? Math.floor(s.rev) : 0;
+  s.tour = cleanTour(s.tour);
+  s.tours = cleanTours(s.tours);
   s.profile = cleanProfile(s.profile);
   return s;
 }
@@ -144,10 +150,12 @@ function cleanProfile(p) {
     theme: KEY_RE.test(o.theme || '') ? o.theme : null,
     badge: ACH_RE.test(o.badge || '') ? o.badge : null,
     bio: cleanBio(o.bio),
+    title: KEY_RE.test(o.title || '') ? o.title : null,
+    coin: KEY_RE.test(o.coin || '') ? o.coin : null,
   };
 }
 export const profile = () => (S ? S.profile : cleanProfile(null));
-/** Profil ändern: { avatar, theme, badge, bio } (nur die genannten Felder). */
+/** Profil ändern: { avatar, theme, badge, bio, title, coin } (nur die genannten Felder). */
 export function setProfile(patch) {
   S.profile = cleanProfile({ ...S.profile, ...patch });
   save();
@@ -155,7 +163,8 @@ export function setProfile(patch) {
 }
 
 /** Zähler, die Freunde im Profil sehen (Poker, Blackjack, Jackpots …). */
-const PUBLIC_COUNTERS = ['pokerPots', 'foldWins', 'allinWins', 'monster', 'mpHands', 'mpPots', 'blackjacks', 'jackpots', 'bigWins', 'freeSpins'];
+const PUBLIC_COUNTERS = ['pokerPots', 'foldWins', 'allinWins', 'monster', 'mpHands', 'mpPots', 'blackjacks', 'jackpots', 'bigWins', 'freeSpins',
+  ...STREAK_RECORDS];
 
 let loadRev = 0;
 let loadSaved = 0;
@@ -300,9 +309,7 @@ export function round(game, stake, payout, extra = {}, meta = {}) {
   if (net > 0) st.wins[game] = (st.wins[game] || 0) + 1;
   if (net > st.biggest.amount) st.biggest = { amount: net, game, at: Date.now() };
   if (stake >= 1000) st.c.highBets++;
-  for (const [k, v] of Object.entries(extra)) {
-    if (k === 'flipStreak') { st.c.flipStreak = v; st.c.flipBest = Math.max(st.c.flipBest, v); } else st.c[k] = (st.c[k] || 0) + v;
-  }
+  for (const [k, v] of Object.entries(extra)) st.c[k] = (st.c[k] || 0) + v;
   if (meta.machine) st.machines[meta.machine] = (st.machines[meta.machine] || 0) + 1;
   const where = meta.machine || game;
   if (extra.jackpots) addNews('jackpot', where, payout);
@@ -310,6 +317,23 @@ export function round(game, stake, payout, extra = {}, meta = {}) {
   bumpPeak();
   save();
   emit('stats', S);
+  emit('play', { game, stake, payout });
+}
+
+/** Etwas ist in einer Runde passiert (Diamant gefunden, Etage geschafft …) – zählt für die Casino-Tour. */
+export function note(game, what, n = 1) {
+  emit('note', { game, what, n });
+}
+
+/**
+ * Serie werten: dir > 0 gewonnen, < 0 verloren, 0 unentschieden (Serie bleibt).
+ * Wird gespeichert, sobald das Ergebnis feststeht – wer mitten in der Animation geht oder neu lädt,
+ * kann eine Niederlage nicht umgehen. Angezeigt wird das Ergebnis erst danach (streaks.js).
+ */
+export function streakStep(game, dir) {
+  const r = applyStep(S.stats.c, S.streakFrom, game, dir);
+  if (dir) save();
+  return r;
 }
 
 export function bump(counter, by = 1) {
@@ -557,7 +581,13 @@ export function summary() {
     badge: S.profile.badge && S.ach[S.profile.badge] ? S.profile.badge : null,
     bio: S.profile.bio,
     achs: Object.keys(S.ach).slice(0, 120),
-    c: Object.fromEntries(PUBLIC_COUNTERS.map((k) => [k, S.stats.c[k] || 0])),
+    // Der Server übernimmt hier beliebige Zähler (höchstens 24, Namen nur aus Buchstaben).
+    c: {
+      ...Object.fromEntries(PUBLIC_COUNTERS.map((k) => [k, S.stats.c[k] || 0])),
+      title: titleNumber(S.profile.title, topStreak(S.stats.c)),
+      tours: S.tours.n,
+      souv: itemsToMask(S.tours.items),
+    },
     wagered: S.stats.wagered,
     won: S.stats.won,
     since: S.created,

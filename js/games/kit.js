@@ -8,12 +8,15 @@ import { betSelector, chipRack, chipToken, gameHeader, savedBet, chipIcon, modal
 import { toast, celebrate, confetti } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
+import { STREAKS } from '../streaks-logic.js';
+import { streakPanel } from '../streaks.js';
 
 export const BETS = [10, 50, 100, 500, 1000, 5000];
 export const CHIPS = [10, 50, 100, 500, 1000];
 
 /**
- * Spielseite aufbauen. → { stage, bar, msg, say(text, tone), offer, hint, root }
+ * Spielseite aufbauen. → { stage, bar, msg, say(text, tone), offer, hint, root, streak }
+ * streak: Serien-Leiste über dem Spielfeld (nur bei Spielen mit Serie, sonst null).
  * Spielfeld und Aktionsleiste passen zusammen in die Bildschirmhöhe; die Regeln stehen darunter.
  */
 export function shell(root, { key, title, sub, rules = [], extra }) {
@@ -24,16 +27,17 @@ export function shell(root, { key, title, sub, rules = [], extra }) {
   const hint = el('div.gx__hint');
   const bar = el('div.gx__bar');
   const g = st.GAMES[key];
+  const streak = STREAKS[key] ? streakPanel(key) : null;
   root.append(
     gameHeader(title, sub, extra),
-    el(`div.gx.gx--${key}`, stage, el('div.gx__under', msg, offer.el, hint), bar),
+    el(`div.gx.gx--${key}`, streak && streak.el, stage, el('div.gx__under', msg, offer.el, hint), bar),
     rules.length ? el('details.paytable.gx__rules', el('summary', `📋 Regeln & Quoten – ${g ? g.name : title}`), el('ul.rules-list', rules.map((r) => el('li', r)))) : null,
   );
   const say = (text, tone = '') => {
     msg.className = `gx__msg${tone ? ` is-${tone}` : ''}`;
     msg.replaceChildren(...(Array.isArray(text) ? text : [text]));
   };
-  return { stage, bar, msg, say, offer, hint, root };
+  return { stage, bar, msg, say, offer, hint, root, streak };
 }
 
 /** Einsatz-Auswahl mit festen Stufen und eigenem Betrag (bis zum Limit des Spiels). */

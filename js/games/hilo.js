@@ -5,6 +5,7 @@ import * as st from '../state.js';
 import * as L from './hilo-logic.js';
 import { cardEl } from '../cards.js';
 import { pay, multText, floor2 } from './odds.js';
+import { hiloCounts } from '../streaks-logic.js';
 import { shell, betBox, keeper, present, affordHint, sfx, toast } from './kit.js';
 
 const pctText = (x) => `${String((x * 100).toFixed(1)).replace('.', ',')} %`;
@@ -20,7 +21,8 @@ export function mount(root) {
       '„Höher oder gleich“ und „Tiefer oder gleich“: bei gleichem Wert hast du richtig getippt.',
       'Jeder Tipp zahlt 0,99 ÷ Chance (Quote 99 % pro Tipp). Der Faktor wird mit jedem Treffer multipliziert.',
       '„Überspringen“ zieht eine neue Karte, ohne etwas zu ändern. Auszahlen kannst du nach jedem Treffer.',
-      'Verlässt du das Spiel mitten in einer Serie, wird automatisch ausgezahlt.',
+      'Verlässt du das Spiel mitten in einer Runde, wird automatisch ausgezahlt.',
+      'Für deine 🔥-Serie zählen nur Tipps mit höchstens 60 % Chance (mit 🔥 markiert). Leichtere Tipps verändern sie nicht.',
     ],
   });
   const cardBox = el('div.hilo-card');
@@ -47,8 +49,9 @@ export function mount(root) {
     const live = game && !game.over;
     const ph = L.chance(card, 'hi');
     const pl = L.chance(card, 'lo');
-    hiBtn.replaceChildren(el('span', '▲ Höher oder gleich'), el('small', `${pctText(ph)} · ${multText(L.factor(card, 'hi'), 2)}`));
-    loBtn.replaceChildren(el('span', '▼ Tiefer oder gleich'), el('small', `${pctText(pl)} · ${multText(L.factor(card, 'lo'), 2)}`));
+    const hot = (p) => (hiloCounts(p) ? ' · 🔥' : '');
+    hiBtn.replaceChildren(el('span', '▲ Höher oder gleich'), el('small', `${pctText(ph)} · ${multText(L.factor(card, 'hi'), 2)}${hot(ph)}`));
+    loBtn.replaceChildren(el('span', '▼ Tiefer oder gleich'), el('small', `${pctText(pl)} · ${multText(L.factor(card, 'lo'), 2)}${hot(pl)}`));
     hiBtn.disabled = !live;
     loBtn.disabled = !live;
     skipBtn.disabled = !!game && game.busy;
@@ -88,6 +91,7 @@ export function mount(root) {
     const next = L.draw();
     const ok = L.correct(card, next, dir);
     const f = L.factor(card, dir);
+    const step = hiloCounts(L.chance(card, dir)) ? st.streakStep('hilo', ok ? 1 : -1) : null;
     trail.append(el(`span.hilo-trail__i${ok ? '.is-ok' : '.is-bad'}`, `${{ J: 'B', Q: 'D', K: 'K', A: 'A' }[card.r] || card.r}${card.s}`, el('i', dir === 'hi' ? '▲' : '▼')));
     while (trail.children.length > 12) trail.firstChild.remove();
     card = next;
@@ -95,6 +99,7 @@ export function mount(root) {
     sfx.flip();
     await sleep(350);
     game.busy = false;
+    ui.streak.show(step);
     if (!ok) {
       game.over = true;
       keep.end(0, {});
@@ -106,6 +111,7 @@ export function mount(root) {
     game.mult = floor2(game.mult * f);
     game.streak++;
     st.maxCounter('hiloBest', game.streak);
+    if (keep.active) st.note('hilo', 'tip');
     keep.fallback(pay(game.bet, game.mult));
     sfx.chip();
     ui.say([el('b', `Richtig! `), `${game.streak}× in Folge · ${multText(game.mult)}`], 'win');
@@ -129,5 +135,6 @@ export function mount(root) {
     const r = keep.flush();
     if (r && r.payout) toast(`Hi-Lo: automatisch ausgezahlt – ${fmt(r.payout)} Chips.`, 'info');
     ui.offer.dismiss();
+    ui.streak.destroy();
   };
 }

@@ -8,7 +8,9 @@ import { transferPanel } from '../transfer.js';
 import { chipIcon, modal } from '../ui.js';
 import { toast } from '../fx.js';
 import { sfx, isMuted, setMuted } from '../audio.js';
-import { AVATARS, THEMES, BIO_MAX, avatarEl, nameEl, bioEl, achievement, profileHref } from '../profile-ui.js';
+import { AVATARS, THEMES, BIO_MAX, avatarEl, nameEl, bioEl, titleEl, streakGrid, rewardList, souvenirShelf, achievement, profileHref } from '../profile-ui.js';
+import { REWARDS, titleNumber, topStreak, unlockedWith } from '../streaks-logic.js';
+import { ITEMS, itemsToMask } from '../tour-logic.js';
 
 export function mount(root) {
   const render = () => {
@@ -35,6 +37,7 @@ export function mount(root) {
         avatarEl(meP(), '.avatar--xl'),
         el('div.profile-head__who',
           nameEl(meP(), 'h1'),
+          titleEl(meP()),
           bioEl(meP(), '.pbio--lg'),
           el('p.muted', `Im Casino seit ${since}`),
           el('div.profile-head__actions',
@@ -52,6 +55,17 @@ export function mount(root) {
         card('💸', 'Gesamt ausgezahlt', fmt(s.won)),
         card('🃏', 'Blackjacks', fmt(s.c.blackjacks)),
         card('🎰', 'Jackpots', fmt(s.c.jackpots))),
+
+      el('section.panel',
+        el('div.panel__head', el('h2', '🔥 Serien-Rekorde'), el('span.link', 'in Folge richtig')),
+        streakGrid(s.c),
+        el('p.muted.srec__note', 'Ein Rekord aus einem dieser Spiele schaltet Rahmen, Titel und Münz-Designs frei (nur Optik, keine Chips):'),
+        rewardList(s.c)),
+
+      el('section.panel',
+        el('div.panel__head', el('h2', '🧭 Casino-Tour'), el('span.link', `${fmt(S.tours.n)} ${S.tours.n === 1 ? 'Tour' : 'Touren'} geschafft`)),
+        el('p.muted.srec__note', `Sammelstücke aus den Schatzkisten: ${S.tours.items.length} von ${ITEMS.length}`),
+        souvenirShelf(itemsToMask(S.tours.items), { all: true })),
 
       el('section.panel',
         el('div.panel__head', el('h2', 'Runden pro Kategorie'), el('span.link', `${played} von ${Object.keys(st.GAMES).length} Spielen ausprobiert`)),
@@ -82,17 +96,18 @@ export function mount(root) {
   function meP(over = {}) {
     const S = st.player();
     const pr = { ...st.profile(), ...over };
-    return { id: S.id, name: over.name ?? S.name, info: { color: over.color ?? S.color, avatar: pr.avatar, theme: pr.theme, badge: pr.badge && S.ach[pr.badge] ? pr.badge : null, bio: pr.bio } };
+    return { id: S.id, name: over.name ?? S.name, info: { color: over.color ?? S.color, avatar: pr.avatar, theme: pr.theme, badge: pr.badge && S.ach[pr.badge] ? pr.badge : null, bio: pr.bio, c: { ...S.stats.c, title: titleNumber(pr.title, topStreak(S.stats.c)) } } };
   }
 
   function editProfile() {
     const S = st.player();
     const cur = st.profile();
-    const draft = { name: S.name, color: S.color, avatar: cur.avatar, theme: cur.theme, badge: cur.badge && S.ach[cur.badge] ? cur.badge : null, bio: cur.bio };
+    const top = topStreak(S.stats.c);
+    const draft = { title: cur.title, name: S.name, color: S.color, avatar: cur.avatar, theme: cur.theme, badge: cur.badge && S.ach[cur.badge] ? cur.badge : null, bio: cur.bio };
     const preview = el('div.pedit__preview');
     const paintPreview = () => {
       const p = meP(draft);
-      preview.replaceChildren(avatarEl(p, '.avatar--lg'), el('div.pedit__who', nameEl(p), bioEl(p) || el('span.pbio.is-empty', 'Noch kein Status')));
+      preview.replaceChildren(avatarEl(p, '.avatar--lg'), el('div.pedit__who', nameEl(p), titleEl(p), bioEl(p) || el('span.pbio.is-empty', 'Noch kein Status')));
     };
     const pick = (box, attr, val) => box.querySelectorAll('[data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === String(val))));
 
@@ -110,7 +125,10 @@ export function mount(root) {
     })));
     const themes = el('div.pedit__themes', { role: 'group', 'aria-label': 'Rahmen' },
       el('button.pedit__theme', { type: 'button', dataset: { v: '' }, 'aria-pressed': String(!draft.theme), onclick: () => { draft.theme = null; pick(themes, 'theme', ''); paintPreview(); } }, el('i', { style: { background: 'rgba(255,255,255,0.15)' } }), 'Ohne'),
-      ...Object.entries(THEMES).map(([k, t]) => el('button.pedit__theme', { type: 'button', dataset: { v: k }, 'aria-pressed': String(draft.theme === k), onclick: () => { draft.theme = k; pick(themes, 'theme', k); paintPreview(); sfx.click(); } }, el('i', { style: { background: `linear-gradient(135deg, ${t.a}, ${t.b})` } }), t.name)));
+      ...Object.entries(THEMES).map(([k, t]) => el('button.pedit__theme', { type: 'button', disabled: !!t.need && top < t.need, title: t.need && top < t.need ? `Ab einer ${t.need}er-Serie` : t.name, dataset: { v: k }, 'aria-pressed': String(draft.theme === k), onclick: () => { draft.theme = k; pick(themes, 'theme', k); paintPreview(); sfx.click(); } }, el('i', { style: { background: `linear-gradient(135deg, ${t.a}, ${t.b})` } }), t.need && top < t.need ? `🔒 ${t.name} (${t.need}er-Serie)` : t.name)));
+    const titles = el('div.pedit__badges', { role: 'group', 'aria-label': 'Titel' },
+      el('button.pedit__badge', { type: 'button', dataset: { v: '' }, 'aria-pressed': String(!draft.title), onclick: () => { draft.title = null; pick(titles, 'title', ''); paintPreview(); } }, 'Keiner'),
+      ...REWARDS.map((r) => { const open = unlockedWith(top, r); return el('button.pedit__badge', { type: 'button', disabled: !open, dataset: { v: r.title }, 'aria-pressed': String(draft.title === r.title), onclick: () => { draft.title = r.title; pick(titles, 'title', r.title); paintPreview(); sfx.click(); } }, open ? r.titleName : `🔒 ${r.titleName} (${r.need}er-Serie)`); }));
     const mine = Object.keys(S.ach).map(achievement).filter(Boolean);
     const badges = mine.length
       ? el('div.pedit__badges', { role: 'group', 'aria-label': 'Lieblingsabzeichen' },
@@ -129,8 +147,9 @@ export function mount(root) {
         el('div.field', el('span', 'Profilbild'), avatars),
         el('div.field', el('span', 'Farbe'), colors),
         el('div.field', el('span', 'Rahmen'), themes),
+        el('div.field', el('span', 'Titel'), titles),
         el('div.field', el('span', 'Lieblingsabzeichen'), badges),
-        el('p.muted.pedit__note', 'Bild, Rahmen, Status und Abzeichen sehen alle in der Rangliste, bei den Freunden und in deinem Profil.'),
+        el('p.muted.pedit__note', 'Bild, Rahmen, Titel, Status und Abzeichen sehen alle in der Rangliste, bei den Freunden und in deinem Profil.'),
         err),
       actions: [
         { label: 'Abbrechen' },
@@ -142,7 +161,7 @@ export function mount(root) {
             const old = S.name;
             st.rename(name);
             st.setColor(draft.color);
-            st.setProfile({ avatar: draft.avatar, theme: draft.theme, badge: draft.badge, bio: draft.bio });
+            st.setProfile({ avatar: draft.avatar, theme: draft.theme, badge: draft.badge, bio: draft.bio, title: draft.title });
             const res = await push();
             if (res === 'name-taken') {
               st.rename(old);

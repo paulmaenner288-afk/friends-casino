@@ -8,6 +8,8 @@ import { betSelector, savedBet, gameHeader } from '../ui.js';
 import { confetti, toast, floatText, coinRain } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
+import { streakPanel } from '../streaks.js';
+import { REWARDS, rewardByCoin, topStreak, unlockedWith } from '../streaks-logic.js';
 
 const BETS = [10, 50, 100, 500, 1000, 5000];
 
@@ -17,17 +19,18 @@ export function mount(root) {
   let pick = 'kopf';
   let flipping = false;
   let angle = 0;
-  let streak = st.player().stats.c.flipStreak || 0;
   let pending = null;
   let alive = true;
   let hist = [];
 
+  const crown = el('span.coin__crown', '👑');
   const coin = el('div.coin',
-    el('div.coin__face.coin__face--kopf', el('span.coin__crown', '👑'), el('b', 'KOPF')),
+    el('div.coin__face.coin__face--kopf', crown, el('b', 'KOPF')),
     el('div.coin__face.coin__face--zahl', el('b.coin__num', '1'), el('small', 'ZAHL')));
   const coinWrap = el('div.coin-wrap', coin, el('div.coin-shadow'));
   const msg = el('div.flip-msg', { 'aria-live': 'polite' }, 'Wähle Kopf oder Zahl!');
-  const streakEl = el('div.streak');
+  const streak = streakPanel('coinflip');
+  const skins = el('div.coin-skins', { role: 'group', 'aria-label': 'Münz-Design' });
   const histEl = el('div.flip-hist');
   const choice = el('div.flip-choice', ['kopf', 'zahl'].map((k) => el(`button.flip-choice__btn${k === pick ? '.is-active' : ''}`, {
     type: 'button', 'data-k': k, 'aria-pressed': String(k === pick),
@@ -40,11 +43,11 @@ export function mount(root) {
 
   root.append(gameHeader('Coin Flip', 'Kopf oder Zahl – 50:50, Gewinn verdoppelt'),
     el('div.coinflip',
-      el('div.coinflip__stage', coinWrap, msg, offer.el, streakEl),
+      el('div.coinflip__stage', coinWrap, msg, offer.el, streak.el),
       el('div.coinflip__controls',
         choice,
         el('div.control-group', el('span.control-label', 'Einsatz'), betSel),
-        flipBtn, hint, histEl)));
+        flipBtn, hint, histEl, skins)));
 
   function paintChoice() {
     choice.querySelectorAll('button').forEach((b) => {
@@ -52,10 +55,28 @@ export function mount(root) {
       b.setAttribute('aria-pressed', String(b.dataset.k === pick));
     });
   }
-  function paintStreak() {
-    const best = st.player().stats.c.flipBest || 0;
-    streakEl.replaceChildren(el('span', `Serie: `), el('b', `${streak}${streak >= 3 ? ' 🔥' : ''}`), el('small', ` · Rekord ${best}`));
-    streakEl.classList.toggle('is-hot', streak >= 3);
+  /** Münz-Designs: freigeschaltet mit dem besten Serien-Rekord aus allen Serien-Spielen. */
+  function paintSkins() {
+    const top = topStreak(st.player().stats.c);
+    const mine = rewardByCoin(st.profile().coin);
+    const on = unlockedWith(top, mine) ? mine : null;
+    coin.className = `coin${on ? ` coin--${on.coin}` : ''}`;
+    crown.textContent = on ? on.coinIcon : '👑';
+    const btn = (r) => {
+      const open = !r || unlockedWith(top, r);
+      const name = r ? r.coinName : 'Goldmünze';
+      return el(`button.coin-skin${r ? `.coin-skin--${r.coin}` : ''}${open ? '' : '.is-locked'}`, {
+        type: 'button', 'aria-pressed': String(on === r), title: open ? name : `${name}: ab einer ${r.need}er-Serie`,
+        'aria-label': open ? `Münz-Design ${name}` : `${name}, gesperrt bis zu einer ${r.need}er-Serie`,
+        onclick: () => {
+          if (!open) { sfx.click(); toast(`${name}: gibt es ab einer ${r.need}er-Serie in einem beliebigen Serien-Spiel.`, 'info'); return; }
+          sfx.coinLand();
+          st.setProfile({ coin: r ? r.coin : null });
+          paintSkins();
+        },
+      }, el('i', open ? (r ? r.coinIcon : '👑') : '🔒'), el('small', open ? name : `ab ${r.need}`));
+    };
+    skins.replaceChildren(el('small.coin-skins__h', 'Deine Münze'), el('div.coin-skins__row', btn(null), ...REWARDS.map(btn)));
   }
   function paintHist() {
     histEl.replaceChildren(el('small', 'Letzte Würfe'), el('div', hist.slice(0, 12).map((h) => el(`span.flip-hist__i.is-${h}`, h === 'kopf' ? '👑' : '①'))));
@@ -74,7 +95,7 @@ export function mount(root) {
     const result = randInt(2) === 0 ? 'kopf' : 'zahl';
     const win = result === pick;
     if (win) st.give(bet * 2, { hold: true });
-    pending = { bet, win, result };
+    pending = { bet, win, result, step: st.streakStep('coinflip', win ? 1 : -1) };
     msg.textContent = 'Die Münze fliegt …';
     sfx.coin();
     const current = ((angle % 360) + 360) % 360;
@@ -93,18 +114,17 @@ export function mount(root) {
 
   async function finalize(animate) {
     if (!pending) return;
-    const { bet: b, win, result } = pending;
+    const { bet: b, win, result, step } = pending;
     pending = null;
-    streak = win ? streak + 1 : 0;
-    st.round('coinflip', b, win ? b * 2 : 0, { flipStreak: streak });
+    st.round('coinflip', b, win ? b * 2 : 0);
     hist.unshift(result);
     if (!animate) { st.release(win ? b * 2 : 0); return; }
     if (win) {
       msg.replaceChildren(el('b', result === 'kopf' ? 'KOPF!' : 'ZAHL!'), el('span', ` Du gewinnst ${fmt(b * 2)} Chips!`));
       msg.className = 'flip-msg is-win';
       sfx.win();
-      confetti(streak >= 3 ? 140 : 70, innerWidth / 2, innerHeight * 0.4);
-      if (streak >= 5) coinRain(60, 1500);
+      confetti(step.now >= 3 ? 140 : 70, innerWidth / 2, innerHeight * 0.4);
+      if (step.now >= 5) coinRain(60, 1500);
       floatText(coinWrap, `+${fmt(b * 2)}`);
     } else {
       msg.replaceChildren(el('b', result === 'kopf' ? 'KOPF.' : 'ZAHL.'), el('span', ' Leider daneben.'));
@@ -112,7 +132,8 @@ export function mount(root) {
       sfx.lose();
     }
     st.release(win ? b * 2 : 0);
-    paintStreak();
+    streak.show(step);
+    if (step.unlocked) paintSkins();
     paintHist();
     if (alive && win) {
       offer.show(b * 2, b, (v) => {
@@ -124,13 +145,14 @@ export function mount(root) {
     }
   }
 
-  paintStreak();
+  paintSkins();
   paintHist();
   paintAfford();
   const offChips = st.on('chips', () => !flipping && paintAfford());
   return () => {
     alive = false;
     offer.dismiss();
+    streak.destroy();
     offChips();
     finalize(false);
   };

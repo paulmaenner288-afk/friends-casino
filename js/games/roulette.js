@@ -8,6 +8,8 @@ import { chipRack, chipToken, gameHeader } from '../ui.js';
 import { countUp, bigWin, confetti, toast, floatText } from '../fx.js';
 import { brokeHint } from '../bonus.js';
 import { offerSpot, gambleText } from '../gamble.js';
+import { streakPanel } from '../streaks.js';
+import { evenBet } from '../streaks-logic.js';
 import { WHEEL, colorOf, settle, spinNumber, betLabel, payOf } from './roulette-logic.js';
 
 const HIST_KEY = 'friendsCasino.rouletteHist';
@@ -130,6 +132,7 @@ export function mount(root) {
   const rack = chipRack(chipVal, (v) => { chipVal = v; }, [10, 50, 100, 500, 1000, 10000, 100000], { max: MAX });
   const hint = el('div');
   const offer = offerSpot('roulette');
+  const streak = streakPanel('roulette');
   const btns = el('div.btn-row',
     el('button.btn.btn--ghost', { type: 'button', onclick: undo }, '↶ Zurück'),
     el('button.btn.btn--ghost', { type: 'button', onclick: clearBets }, 'Löschen'),
@@ -137,7 +140,7 @@ export function mount(root) {
     el('button.btn.btn--ghost', { type: 'button', onclick: doubleBets }, '×2'),
     spinBtn);
 
-  const wheelBox = el('div.roulette__wheel', el('div.rwheel-wrap', svg, el('div.rwheel-glow')), resultEl, recentEl);
+  const wheelBox = el('div.roulette__wheel', el('div.rwheel-wrap', svg, el('div.rwheel-glow')), resultEl, recentEl, streak.el);
   root.append(gameHeader('Roulette', 'Europäisch · eine Null · Zahl zahlt 35:1'),
     el('div.roulette',
       wheelBox,
@@ -150,6 +153,7 @@ export function mount(root) {
       el('li', 'Dutzend (1–12, 13–24, 25–36) und Kolonne (2:1-Felder): 2:1'),
       el('li', 'Rot/Schwarz, Gerade/Ungerade, 1–18/19–36: 1:1'),
       el('li', 'Bei der 0 verlieren alle Wetten außer der Wette auf die 0.'),
+      el('li', 'Für deine 🔥-Serie zählt eine Runde mit genau einer Wette auf Rot/Schwarz, Gerade/Ungerade oder 1–18/19–36. Andere Runden verändern sie nicht.'),
       el('li', 'Tippen setzt einen Jeton, Rechtsklick entfernt die Wette auf dem Feld.'))));
 
   function paintRecent() {
@@ -169,6 +173,7 @@ export function mount(root) {
     totalEl.textContent = fmt(total);
     spinBtn.disabled = spinning || total === 0 || total > st.chips();
     hint.replaceChildren(st.chips() < 10 && total === 0 ? brokeHint() : '');
+    if (!spinning) streak.note(total === 0 || evenBet(bets) ? null : 'Zählt nur mit genau einer 1:1-Wette (z. B. Rot)');
     return total;
   }
 
@@ -257,7 +262,8 @@ export function mount(root) {
     const n = spinNumber();
     const res = settle(bets, n);
     if (res.total) st.give(res.total, { hold: true });
-    pending = { total, res, n };
+    const step = evenBet(bets) ? st.streakStep('roulette', res.total > 0 ? 1 : -1) : null;
+    pending = { total, res, n, step, fields: Object.keys(bets).length };
 
     const k = WHEEL.indexOf(n);
     const pocket = k * STEP;
@@ -306,7 +312,7 @@ export function mount(root) {
 
   async function finalize(animate) {
     if (!pending) return;
-    const { total, res, n } = pending;
+    const { total, res, n, step, fields } = pending;
     pending = null;
     recent.unshift(n);
     recent = recent.slice(0, 20);
@@ -315,7 +321,10 @@ export function mount(root) {
       straightUp: res.winners.some((w) => w.key.startsWith('n')) ? 1 : 0,
       bigWins: res.total - total >= total * 10 ? 1 : 0,
     });
+    if (res.winners.some((w) => w.key === 'red' || w.key === 'black')) st.note('roulette', 'color');
+    if (fields >= 3) st.note('roulette', 'fields');
     if (!animate) { st.release(res.total); return; }
+    streak.show(step);
 
     const color = colorOf(n);
     rot.querySelector(`[data-n="${n}"]`)?.classList.add('is-hit');
@@ -357,6 +366,7 @@ export function mount(root) {
   return () => {
     alive = false;
     offer.dismiss();
+    streak.destroy();
     offChips();
     finalize(false);
   };
