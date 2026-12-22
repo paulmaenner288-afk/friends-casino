@@ -80,6 +80,9 @@ export function mount(root) {
     game.busy = true;
     paint();
     const next = game.lane + 1;
+    const m = L.multiplier(game.level, next);
+    // Das Ergebnis steht schon vor dem Sprung fest: Wer während der Animation geht, bekommt genau das.
+    keep.fallback(next === game.crash ? 0 : pay(game.bet, m));
     placeChicken(next);
     chicken.classList.add('is-hop');
     sfx.click();
@@ -103,8 +106,6 @@ export function mount(root) {
     game.lane = next;
     st.note('chicken', 'lane');
     game.busy = false;
-    const m = L.multiplier(game.level, game.lane);
-    keep.fallback(pay(game.bet, m));
     road.querySelector(`.lane[data-l="${next}"] .lane__mark`).textContent = '✔';
     sfx.chip();
     ui.say([el('b', `Spur ${game.lane} geschafft! `), multText(m)], 'win');

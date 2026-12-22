@@ -90,7 +90,9 @@ export function mount(root) {
     game.busy = true;
     const next = L.draw();
     const ok = L.correct(card, next, dir);
-    const f = L.factor(card, dir);
+    const m = floor2(game.mult * L.factor(card, dir));
+    // Das Ergebnis steht fest, sobald die Karte gezogen ist: Wer während der Animation geht, bekommt genau das.
+    keep.fallback(ok ? pay(game.bet, m) : 0);
     const step = hiloCounts(L.chance(card, dir)) ? st.streakStep('hilo', ok ? 1 : -1) : null;
     trail.append(el(`span.hilo-trail__i${ok ? '.is-ok' : '.is-bad'}`, `${{ J: 'B', Q: 'D', K: 'K', A: 'A' }[card.r] || card.r}${card.s}`, el('i', dir === 'hi' ? '▲' : '▼')));
     while (trail.children.length > 12) trail.firstChild.remove();
@@ -108,11 +110,10 @@ export function mount(root) {
       paint();
       return;
     }
-    game.mult = floor2(game.mult * f);
+    game.mult = m;
     game.streak++;
     st.maxCounter('hiloBest', game.streak);
     if (keep.active) st.note('hilo', 'tip');
-    keep.fallback(pay(game.bet, game.mult));
     sfx.chip();
     ui.say([el('b', `Richtig! `), `${game.streak}× in Folge · ${multText(game.mult)}`], 'win');
     paint();

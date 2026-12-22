@@ -227,3 +227,16 @@ function stateTests(t) {
   t('Tour beenden: keine Belohnung, neue möglich', TS.tour() === null && TS.tours().n === 4 && !!TS.startTour());
   TS.stopTour();
 }
+
+/** Verlassen mitten in der Runde: Es zählt der Betrag, der mit dem Ergebnis gesetzt wurde (nur Terminal, nach den anderen Tests). */
+export function leaveTests(t, keeper) {
+  for (const [fb, want] of [[0, 0], [188, 188]]) {
+    const keep = keeper('hilo');
+    const c0 = st.chips();
+    keep.begin(100, 100);
+    keep.fallback(fb);
+    const saved = JSON.parse(localStorage.getItem('friendsCasino.v1')).pend;
+    const r = keep.flush();
+    t(`Verlassen nach ${fb ? 'richtiger' : 'falscher'} Karte zahlt ${want}`, saved.fb === want && r.payout === want && st.chips() === c0 - 100 + want && keep.flush() === null);
+  }
+}
