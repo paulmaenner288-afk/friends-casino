@@ -24,6 +24,14 @@ const inlineSym = (s) => el('span.inline-sym', { html: symSvg(s) });
 const look = (m, s) => (s === m.scatter ? m.token.sym : s);
 // Automaten ohne Linien (Wege, Überall-Gewinne) und ihr Schild über den Walzen.
 const noLines = (m) => !!(m.ways || m.anywhere);
+/** Überall-Gewinne: ab wie vielen Stück es zahlt – aus der Gewinntabelle gelesen. */
+function anywhereMin(m) {
+  const min = (s) => Math.min(...Object.keys(m.pays[s]).map(Number));
+  const syms = Object.keys(m.pays);
+  const common = Math.max(...syms.map(min));
+  const early = syms.filter((s) => min(s) < common);
+  return `ab ${common} Stück gewinnst du${early.length ? ` (${early.map(symName).join(' und ')} schon ab ${Math.min(...early.map(min))})` : ''}`;
+}
 const systemTag = (m) => (m.ways ? '243 WEGE' : m.anywhere ? 'GEWINNE ÜBERALL' : m.bothWays ? '⇄ BEIDE RICHTUNGEN' : m.mystery ? '? MYSTERY' : null);
 
 export function mount(root, rest = []) {
@@ -171,12 +179,15 @@ export function mountMachine(root, m, opts = {}) {
     const lineBet = noLines(m) ? bet / m.coins : bet / m.lines.length;
     const lb = lineBet.toLocaleString('de-DE', { maximumFractionDigits: 2 });
     lineBetInfo.textContent = m.ways ? `${lb} pro Weg` : m.anywhere ? `${fmt(bet)} Gesamteinsatz` : `${lb} pro Linie`;
-    const counts = [...new Set(Object.values(m.pays).flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
+    // Spalten: alle Gewinnstufen der Symbole und des Scatters (sonst fehlt z. B. „3 Scatter“ bei Überall-Gewinnen).
+    const counts = [...new Set([...Object.values(m.pays), m.scatterPays].flatMap((p) => Object.keys(p).map(Number)))].sort((a, b) => b - a);
+    // Überall-Gewinne: die höchste Stufe eines Symbols gilt auch für noch mehr Stück.
+    const topCount = (s) => Math.max(...Object.keys(m.pays[s]).map(Number));
     const wide = counts.length > 4 ? '.pay-row--wide' : ''; // viele Spalten: auf dem Handy zweizeilig
     const rows = Object.keys(m.pays).reverse().map((s) => el(`div.pay-row${wide}`, { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(s) }),
       el('span.pay-row__name', symName(s)),
-      ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', m.anywhere && n === counts[0] ? `${n}+` : `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
+      ...counts.map((n) => el('span.pay-row__val', m.pays[s][n] ? [el('small', m.anywhere && n === topCount(s) ? `${n}+` : `${n}×`), fmt(m.pays[s][n] * lineBet)] : ''))));
     const wilds = Object.keys(m.wilds);
     const scatterRow = el(`div.pay-row.pay-row--scatter${wide}`, { style: { '--cols': counts.length } },
       el('span.pay-row__sym', { html: symSvg(m.token.sym) }),
@@ -186,7 +197,7 @@ export function mountMachine(root, m, opts = {}) {
     const rules = [
       m.ways
         ? 'Gewinne zählen auf 243 Wegen: gleiche Symbole auf benachbarten Walzen ab Walze 1, egal in welcher Reihe. Gewinn = Wert × Anzahl der Wege.'
-        : m.anywhere ? 'Gewinne überall: Es zählt nur, wie oft ein Symbol irgendwo im Fenster liegt – ab 5 Stück gewinnst du, egal auf welcher Walze oder in welcher Reihe. Jedes Symbol zahlt für sich.'
+        : m.anywhere ? `Gewinne überall: Es zählt nur, wie oft ein Symbol irgendwo im Fenster liegt – ${anywhereMin(m)}, egal auf welcher Walze oder in welcher Reihe. Jedes Symbol zahlt für sich.`
         : m.bothWays ? `Gewinne zählen auf den ${m.lines.length} Linien in beide Richtungen: von links nach rechts und von rechts nach links. Eine volle Linie (5 gleiche) zählt einmal.`
         : `Gewinne zählen auf den ${m.lines.length} Linien von links nach rechts. Pro Linie zählt der höchste Gewinn.`,
       m.mystery ? `Mystery-Muscheln: Alle Muscheln im Fenster verwandeln sich nach dem Stopp in dasselbe Symbol – im Grundspiel in ${m.mysteryPool.base.map(symName).join(', ')}, jedes gleich wahrscheinlich.` : null,

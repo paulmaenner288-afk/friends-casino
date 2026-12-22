@@ -1161,10 +1161,12 @@ h1, h2, h3 { margin: 0; }
   .gamble__card .card { --cw: 70px; }
   .rung { padding: 5px 12px; }
 }
-/* Sternenstaub (6 Gewinnspalten): auf schmalen Handys Werte zweizeilig neben Symbol und Name. */
+/* Sternenstaub (viele Gewinnspalten): auf schmalen Handys nur die vorhandenen Werte, höchstens
+   drei je Zeile und zweizeilig neben Symbol und Name. */
 @media (max-width: 520px) {
   .pay-row--wide { grid-template-columns: 34px minmax(0, 1fr) repeat(3, minmax(48px, 60px)); row-gap: 2px; }
   .pay-row--wide .pay-row__sym, .pay-row--wide .pay-row__name { grid-row: span 2; }
+  .pay-row--wide .pay-row__val:empty { display: none; }
 }
 
 /* ------------------------------------------------------------ Freunde */

@@ -76,19 +76,19 @@ export function runTests(report) {
     ['amethyst', 'sapphire', 'goldbar', 'emerald', 'topaz'],
   ];
   const gw = slots.evaluate(ge, gg, 100).wins.find((w) => w.symbol === 'ruby');
-  t('243 Wege: 3 Walzen × 2 Wege', gw && gw.ways === 2 && gw.count === 3 && gw.amount === 3 * 2 * 10, gw && `${gw.ways} Wege = ${gw.amount}`);
+  t('243 Wege: 3 Walzen × 2 Wege', gw && gw.ways === 2 && gw.count === 3 && gw.amount === ge.pays.ruby[3] * 2 * 10, gw && `${gw.ways} Wege = ${gw.amount}`);
   const gg2 = [
     ['ruby', 'crown2', 'crown3', 'topaz', 'sapphire'],
     ['topaz', 'emerald', 'emerald', 'amethyst', 'goldbar'],
     ['amethyst', 'sapphire', 'goldbar', 'emerald', 'topaz'],
   ];
   const gw2 = slots.evaluate(ge, gg2, 100, 'free', { mult: 1 }).wins.find((w) => w.symbol === 'ruby');
-  t('Freispiele (Juwelen): Kronen ×2 und ×3 multiplizieren', gw2 && gw2.ways === 6 && gw2.amount === 3 * 6 * 10, gw2 && `${gw2.ways} = ${gw2.amount}`);
+  t('Freispiele (Juwelen): Kronen ×2 und ×3 multiplizieren', gw2 && gw2.ways === 6 && gw2.amount === ge.pays.ruby[3] * 6 * 10, gw2 && `${gw2.ways} = ${gw2.amount}`);
   const ne = M.neon;
   const ng = [['coin5', 'bell', 'coin1'], ['seven', 'seven', 'seven'], ['lemon', 'coin2', 'cherry']];
   const nr = slots.evaluate(ne, ng, 100, 'free', { mult: 1 });
   t('Freispiele (Neon): Münzen + Linien ×2', nr.coinTotal === 800 && nr.lineTotal === ne.pays.seven[3] * 20 * 2, `${nr.coinTotal} + ${nr.lineTotal}`);
-  t('Neon: 2 Kirschen von links zahlen', slots.lineResult(ne, ['cherry', 'cherry', 'bell']).mult === 1);
+  t('Neon: erst 3 gleiche zahlen (2 Kirschen nicht)', slots.lineResult(ne, ['cherry', 'cherry', 'bell']) === null && slots.lineResult(ne, ['cherry', 'cherry', 'cherry']).mult === ne.pays.cherry[3]);
   // Schnelle Bewertung = Auswertung mit Details (Grundlage der exakten Quote)
   let same = true;
   for (const id of slots.MACHINE_ORDER) {
@@ -117,8 +117,12 @@ t('Slots: schnelle Bewertung = Auswertung (alle Automaten)', same);
   const uw = rsp.wins.find((w) => w.symbol === 'ufo');
   t('Überall-Gewinne: 5 UFOs irgendwo zahlen', uw && uw.count === 5 && uw.amount === sp.pays.ufo[5] * 10, uw && String(uw.amount));
   const g4 = g5.map((row) => row.map((x, i) => (x === 'ufo' && i === 4 ? 'comet' : x)));
-  t('Überall-Gewinne: 4 UFOs zahlen nichts', !slots.evaluate(sp, g4, 100).wins.some((w) => w.symbol === 'ufo'));
-  t('Überall-Gewinne: ab 10 gilt die höchste Stufe', slots.anywherePay(sp, 'ufo', 13) === sp.pays.ufo[10]);
+  const u4 = slots.evaluate(sp, g4, 100).wins.find((w) => w.symbol === 'ufo');
+  t('Überall-Gewinne: 4 UFOs zahlen schon', u4 && u4.count === 4 && u4.amount === sp.pays.ufo[4] * 10, u4 && String(u4.amount));
+  const gc4 = g4.map((row) => row.slice());
+  gc4[0][1] = 'comet';
+  t('Überall-Gewinne: 4 Kometen zahlen nichts', !slots.evaluate(sp, gc4, 100).wins.some((w) => w.symbol === 'comet'));
+  t('Überall-Gewinne: über der höchsten Stufe zählt die höchste', slots.anywherePay(sp, 'ufo', 9) === sp.pays.ufo[5] && slots.anywherePay(sp, 'planet1', 13) === sp.pays.planet1[10]);
   const gm7 = g5.map((row) => row.slice());
   gm7[0][1] = 'sm2'; gm7[2][3] = 'sm5';
   const rm = slots.evaluate(sp, gm7, 100, 'free', { mult: 1 });

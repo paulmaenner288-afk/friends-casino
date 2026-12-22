@@ -7,7 +7,7 @@ export const HOWTO = {
   slots: {
     goal: 'Gleiche Symbole von links nach rechts auf einer Gewinnlinie sammeln.',
     steps: ['Einsatz wählen und auf SPIN drücken.', 'Die Walzen halten an – liegen mindestens 3 gleiche Symbole ab der ersten Walze auf einer Linie, gibt es Chips. Wild ersetzt jedes normale Symbol.', '3 Scatter-Symbole irgendwo bringen 10 Freispiele. Dabei wird ein Glücksmuster ausgelost: Jeder Treffer darauf multipliziert den ganzen Dreh – ×2, dann ×3, ×4 …'],
-    example: 'Einsatz 100 bei 10 Linien = 10 pro Linie. Drei Kirschen auf einer Linie zahlen 4× → 40 Chips. Liegen sie in den Freispielen auf dem Glücksmuster, zählt der ganze Dreh doppelt.',
+    example: 'Einsatz 100 bei 10 Linien = 10 pro Linie. Drei Kirschen auf einer Linie zahlen 3× → 30 Chips. Liegen sie in den Freispielen auf dem Glücksmuster, zählt der ganze Dreh doppelt.',
   },
   blackjack: {
     goal: 'Näher an 21 Punkte kommen als der Dealer – ohne über 21 zu gehen.',
